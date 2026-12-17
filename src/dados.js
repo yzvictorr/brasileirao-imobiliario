@@ -1,0 +1,161 @@
+/* ===== Brasileirão Imobiliário: tabuleiro e cartas =====
+   40 casas, no sentido do jogo (0 = Largada). Para trocar um clube, mude só o nome, a sigla e as cores. */
+
+// grupos (os "estados"): quem completa um grupo pode construir
+const GROUPS = [
+  { id: 0, name: "Goiás", color: "#9a5b34" },
+  { id: 1, name: "Nordeste", color: "#7cd1f5" },
+  { id: 2, name: "Paraná", color: "#e0489b" },
+  { id: 3, name: "Rio Grande do Sul", color: "#f7941d" },
+  { id: 4, name: "Minas Gerais", color: "#ef3b36" },
+  { id: 5, name: "Rio de Janeiro", color: "#ffd42a" },
+  { id: 6, name: "São Paulo", color: "#1fb25a" },
+  { id: 7, name: "Os Gigantes", color: "#2f6fe0" }
+];
+// cada clube tem o seu preço. big = clube grande (⭐): ingresso 25% mais caro
+// st = estádio do clube (é o nome do nível máximo). r = arena retangular (senão, estádio oval)
+function club(n, s, a, b, g, price, big, st, r) { return { k: "club", n, s, a, b, g, price, big: big ? 1 : 0, st, shape: r ? "r" : "o" }; }
+// Litoral: 4 clubes do litoral. Não constroem; o ingresso sobe com quantos deles o dono tem. Quem tiver os 4 vence.
+function lit(n, s, a, b, city, st) { return { k: "lit", n, s, a, b, city, st, price: 200 }; }
+const BOARD = [
+  { k: "go", n: "Largada", s: "Cota de TV" },
+  club("Atlético-GO", "ACG", "#c8102e", "#151515", 0, 60, 0, "Antônio Accioly"),
+  { k: "mkt", n: "Mercado da Bola" },
+  club("Goiás", "GOI", "#00703c", "#ffffff", 0, 70, 0, "Serrinha"),
+  { k: "tax", n: "Fair Play Financeiro", amt: 200 },
+  lit("Santos", "SAN", "#ffffff", "#151515", "Santos", "Vila Belmiro"),
+  club("Náutico", "NAU", "#e30613", "#ffffff", 1, 100, 0, "Aflitos"),
+  { k: "var", n: "VAR" },
+  club("Bahia", "BAH", "#0055a4", "#e30613", 1, 110, 0, "Arena Fonte Nova"),
+  club("Fortaleza", "FOR", "#0b3d91", "#e30613", 1, 120, 0, "Castelão"),
+  { k: "jail", n: "STJD", s: "Só visitando" },
+  club("Operário-PR", "OPE", "#151515", "#ffffff", 2, 130, 0, "Germano Krüger"),
+  { k: "util", n: "Patrocínio Master", s: "PAT", price: 150 },
+  club("Coritiba", "CFC", "#00543a", "#ffffff", 2, 140, 0, "Couto Pereira"),
+  club("Athletico-PR", "CAP", "#c8102e", "#151515", 2, 160, 0, "Arena da Baixada", 1),
+  lit("Sport", "SPT", "#d71920", "#151515", "Recife", "Ilha do Retiro"),
+  club("Juventude", "JUV", "#00873e", "#ffffff", 3, 170, 0, "Alfredo Jaconi"),
+  { k: "mkt", n: "Mercado da Bola" },
+  club("Grêmio", "GRE", "#0d80bf", "#151515", 3, 200, 1, "Arena do Grêmio", 1),
+  club("Internacional", "INT", "#e30613", "#ffffff", 3, 210, 1, "Beira-Rio"),
+  { k: "park", n: "Concentração", s: "Descanso" },
+  club("América-MG", "AME", "#00843d", "#151515", 4, 210, 0, "Independência", 1),
+  { k: "var", n: "VAR" },
+  club("Cruzeiro", "CRU", "#0033a0", "#ffffff", 4, 240, 1, "Mineirão"),
+  club("Atlético-MG", "CAM", "#151515", "#ffffff", 4, 260, 1, "Arena MRV", 1),
+  lit("Vitória", "VIT", "#d6001c", "#151515", "Salvador", "Barradão"),
+  club("Vasco", "VAS", "#151515", "#d6001c", 5, 260, 1, "São Januário"),
+  club("Botafogo", "BOT", "#151515", "#ffffff", 5, 280, 1, "Nilton Santos"),
+  { k: "util", n: "Material Esportivo", s: "MAT", price: 150 },
+  club("Fluminense", "FLU", "#8a1538", "#00613c", 5, 280, 1, "Maracanã"),
+  { k: "gojail", n: "Expulso!", s: "Vá para o STJD" },
+  club("Bragantino", "RBB", "#ffffff", "#d6001c", 6, 280, 0, "Nabi Abi Chedid"),
+  club("São Paulo", "SAO", "#e30613", "#151515", 6, 320, 1, "Morumbis"),
+  { k: "mkt", n: "Mercado da Bola" },
+  club("Corinthians", "COR", "#151515", "#ffffff", 6, 340, 1, "Neo Química Arena", 1),
+  lit("Ceará", "CEA", "#151515", "#ffffff", "Fortaleza", "Arena Castelão"),
+  { k: "var", n: "VAR" },
+  club("Palmeiras", "PAL", "#006437", "#ffffff", 7, 380, 1, "Allianz Parque", 1),
+  { k: "tax", n: "Multa da CBF", amt: 100 },
+  club("Flamengo", "FLA", "#c8102e", "#151515", 7, 420, 1, "Maracanã")
+];
+// níveis do estádio: compra no 1; só sobe caindo de novo na própria casa; no 4 ninguém recompra
+// simulação de cada estádio de verdade (nível máximo), feita a partir de pesquisa sobre cada um.
+// bowl = estádio em anel (oval). Campos: open (graus abertos num dos gols), tiers (anéis), roof: membrane | petal | opaque | partial | none,
+//   seats (cores das cadeiras), mosaic (cadeiras misturadas), ext (cor por fora), pillars: y | plain, ramps, glass, lake, gapBuilding
+// box = estádio de arquibancadas retas, cada lado com a sua: sides.t/b/l/r = { d: tamanho 0-4, roof: coberta?, curve: em curva, c: cores }
+//   corners (cantos fechados), facade: { side, kind: colonial | glass | led | stripes | screen }, arches, retract (teto retrátil), placar, cross, towers
+const STADIUMS = {
+  "Maracanã": { type: "bowl", tiers: 1, roof: "membrane", seats: ["#f2c400", "#1f5bd8", "#ffffff"], mosaic: 1, ext: "#d9dde3", pillars: "plain", ramps: 1 },
+  "Mineirão": { type: "bowl", tiers: 2, roof: "membrane", seats: ["#cfd4dc", "#f2c400", "#ff8a1c", "#d6262b", "#7a3fb5"], sectors: 1, ext: "#c3c7cd", pillars: "y" },
+  "Morumbis": { type: "bowl", tiers: 2, roof: "none", seats: ["#b9bcc2", "#d6262b", "#151515", "#ffffff"], sectors: 1, ext: "#b8bbc0", pillars: "plain", towers: 1 },
+  "Beira-Rio": { type: "bowl", tiers: 1, roof: "petal", seats: ["#d6262b"], ext: "#eceff3" },
+  "Castelão": { type: "bowl", tiers: 2, roof: "opaque", seats: ["#e3e6ea", "#9aa6b8"], mosaic: 1, ext: "#9fd0ea", glass: 1 },
+  "Arena Castelão": { type: "bowl", tiers: 2, roof: "opaque", seats: ["#e3e6ea", "#9aa6b8"], mosaic: 1, ext: "#9fd0ea", glass: 1 },
+  "Arena Fonte Nova": { type: "bowl", tiers: 2, open: 70, roof: "membrane", seats: ["#2e8b57", "#5cbf7a", "#1d6b43", "#8fd19e"], mosaic: 1, ext: "#e9edf1", lake: 1 },
+  "Couto Pereira": { type: "bowl", tiers: 1, roof: "partial", seats: ["#00543a", "#ffffff"], mosaic: 1, mosaicN: 70, ext: "#cfd3d9", towers: 1, small: 1 },
+  "Barradão": { type: "bowl", tiers: 1, open: 60, roof: "none", seats: ["#b9bcc2", "#d6001c", "#151515"], sectors: 1, ext: "#c2c5ca", gapBuilding: 1, towers: 1, small: 1 },
+  "São Januário": { type: "box", ext: "#ece6d6", corners: 0, towers: 1, placar: "r", cross: 1, seats: ["#bdbdbd", "#151515", "#ffffff"],
+    sides: { b: { d: 2, roof: 1 }, t: { d: 3 }, l: { d: 3, curve: 1 }, r: { d: 0 } }, facade: { side: "b", kind: "colonial" } },
+  "Allianz Parque": { type: "box", ext: "#2b2f35", corners: 1, seats: ["#0b7a3e", "#0f5f32", "#e9ecef"],
+    sides: { b: { d: 4, roof: 1 }, t: { d: 4, roof: 1 }, l: { d: 3, roof: 1 }, r: { d: 3, roof: 1 } }, facade: { side: "b", kind: "led" } },
+  "Neo Química Arena": { type: "box", ext: "#e6e9ee", corners: 0, seats: ["#2a2a2a", "#e5e5e5"],
+    sides: { b: { d: 4, roof: 1 }, t: { d: 4, roof: 1 }, l: { d: 2 }, r: { d: 2 } }, facade: { side: "b", kind: "screen" }, facade2: { side: "t", kind: "glass" } },
+  "Arena MRV": { type: "box", ext: "#f2f2f2", corners: 1, seats: ["#151515", "#ffffff"], mosaic: 1,
+    sides: { b: { d: 4, roof: 1 }, t: { d: 4, roof: 1 }, l: { d: 4, roof: 1 }, r: { d: 4, roof: 1 } }, facade: { side: "b", kind: "stripes" } },
+  "Arena do Grêmio": { type: "box", ext: "#0d80bf", corners: 1, seats: ["#0d80bf", "#151515", "#ffffff"], mosaic: 1,
+    sides: { b: { d: 4, roof: 1 }, t: { d: 4, roof: 1 }, l: { d: 3, roof: 1 }, r: { d: 3, roof: 1 } }, facade: { side: "b", kind: "led" } },
+  "Arena da Baixada": { type: "box", ext: "#4a1518", corners: 1, retract: 1, seats: ["#c8102e", "#151515"],
+    sides: { b: { d: 4, roof: 1 }, t: { d: 4, roof: 1 }, l: { d: 3, roof: 1 }, r: { d: 3, roof: 1 } } },
+  "Nilton Santos": { type: "box", ext: "#d6dbe3", corners: 0, arches: 1, seats: ["#151515", "#ffffff", "#9aa3b0"], mosaic: 1,
+    sides: { b: { d: 3, roof: 1 }, t: { d: 3, roof: 1 }, l: { d: 3, roof: 1 }, r: { d: 3, roof: 1 } } },
+  "Independência": { type: "box", ext: "#d9dde4", corners: 1, seats: ["#00843d", "#151515", "#cfd4dc"], mosaic: 1, small: 1,
+    sides: { b: { d: 3, roof: 1 }, t: { d: 3, roof: 1 }, l: { d: 2 }, r: { d: 2 } } },
+  "Vila Belmiro": { type: "box", ext: "#f4f4f4", corners: 0, towers: 1, small: 1, seats: ["#ffffff", "#151515", "#cfcfcf"],
+    sides: { b: { d: 2, roof: 1 }, t: { d: 2 }, l: { d: 2 }, r: { d: 2 } } },
+  "Ilha do Retiro": { type: "box", ext: "#e2e2e2", corners: 0, towers: 1, placar: "r", small: 1, seats: ["#d71920", "#151515"],
+    sides: { b: { d: 2, roof: 1 }, t: { d: 3 }, l: { d: 2, curve: 1 }, r: { d: 1 } } },
+  "Aflitos": { type: "box", ext: "#e9e9e9", corners: 0, towers: 1, small: 1, seats: ["#e30613", "#ffffff"],
+    sides: { b: { d: 2, roof: 1 }, t: { d: 2 }, l: { d: 2 }, r: { d: 1 } } },
+  "Serrinha": { type: "box", ext: "#e2e6ea", corners: 0, towers: 1, small: 1, seats: ["#00703c", "#ffffff"],
+    sides: { b: { d: 2, roof: 1 }, t: { d: 2 }, l: { d: 1 }, r: { d: 1 } } },
+  "Antônio Accioly": { type: "box", ext: "#d8d8d8", corners: 0, towers: 1, small: 1, seats: ["#c8102e", "#151515"],
+    sides: { b: { d: 2, roof: 1 }, t: { d: 2 }, l: { d: 1 }, r: { d: 0 } } },
+  "Germano Krüger": { type: "box", ext: "#d4d7dc", corners: 0, towers: 1, small: 1, seats: ["#151515", "#ffffff"],
+    sides: { b: { d: 2, roof: 1 }, t: { d: 2 }, l: { d: 1 }, r: { d: 1 } } },
+  "Alfredo Jaconi": { type: "box", ext: "#d9dde2", corners: 0, towers: 1, small: 1, seats: ["#00873e", "#ffffff"],
+    sides: { b: { d: 2, roof: 1 }, t: { d: 2 }, l: { d: 2 }, r: { d: 1 } } },
+  "Nabi Abi Chedid": { type: "box", ext: "#e6e6e6", corners: 0, towers: 1, small: 1, seats: ["#ffffff", "#d6001c"],
+    sides: { b: { d: 2, roof: 1 }, t: { d: 2 }, l: { d: 1 }, r: { d: 1 } } }
+};
+// escudos: mesmo esquema do Prancheta FC (imagem do Transfermarkt pelo ID do clube)
+const TM = {"ACG": 15172, "GOI": 3197, "SAN": 221, "NAU": 2646, "BAH": 10010, "FOR": 10870, "OPE": 27214, "CFC": 776, "CAP": 679, "SPT": 8718, "JUV": 10492, "GRE": 210, "INT": 6600, "AME": 2863, "CRU": 609, "CAM": 330, "VIT": 2125, "VAS": 978, "BOT": 537, "FLU": 2462, "RBB": 8793, "SAO": 585, "COR": 199, "CEA": 2029, "PAL": 1023, "FLA": 614};
+const LEVELS = ["", "Campinho", "Estádio de Bairro", "Estádio", "Arena Monumental"];
+const RENT_MULT = [0, 0.15, 0.45, 1, 2];      // ingresso = preço × isso (×1,25 clube grande, ×2 estado completo)
+const UP_MULT = [0, 0, 0.6, 0.9, 1.2];        // custo para subir para o nível (× preço)
+const TAKEOVER = 1.5;                         // recompra = 1,5 × tudo o que foi investido na casa
+const LAP_BONUS = 200;                        // bônus por volta completa
+const LIT_RENT = [25, 50, 100, 200];
+
+/* cartas: f = efeito (o motor sabe ler)
+   mv: avança até a casa | back: volta n casas | jail: vai pro STJD | free: efeito suspensivo
+   in/out: recebe/paga do banco | each: recebe de cada (negativo = paga a cada) | rep: reforma (por estrutura, por arena)
+   nlit / nutil: avança até o Litoral / Patrocínio mais próximo | pen: disputa de pênaltis */
+const VAR_CARDS = [
+  { t: "Contra-ataque fulminante!", d: "Avance até a Largada e receba o bônus da volta.", f: { mv: 0 } },
+  { t: "Jogo na Vila", d: "Avance até o Santos. Se passar pela Largada, receba o bônus da volta.", f: { mv: 5 } },
+  { t: "Jogo na praia", d: "Avance até o clube do Litoral mais próximo. Se tiver dono, pague o dobro do ingresso.", f: { nlit: 1 } },
+  { t: "Ação de marketing", d: "Avance até o patrocínio mais próximo. Se tiver dono, pague 10× o valor dos dados.", f: { nutil: 1 } },
+  { t: "Gol anulado pelo VAR", d: "Volte 3 casas.", f: { back: 3 } },
+  { t: "Cartão vermelho direto!", d: "Vá direto para o STJD, sem passar pela Largada.", f: { jail: 1 } },
+  { t: "Efeito suspensivo", d: "Guarde esta carta: ela tira você do STJD de graça.", f: { free: 1 } },
+  { t: "Pênalti a favor!", d: "Receba R$ 150.", f: { in: 150 } },
+  { t: "Melhor em campo", d: "Receba R$ 50 de prêmio.", f: { in: 50 } },
+  { t: "Reforma dos estádios", d: "Pague R$ 30 por nível de estádio acima do Campinho e R$ 100 por Arena Monumental.", f: { rep: [30, 100] } },
+  { t: "Atraso pra entrar em campo", d: "Multa de R$ 15.", f: { out: 15 } },
+  { t: "Eleito capitão do time", d: "Pague R$ 50 a cada jogador.", f: { each: -50 } },
+  { t: "Disputa de pênaltis!", d: "Escolha um adversário. Quem vencer leva R$ 150 do outro.", f: { pen: 150 } },
+  { t: "Final no Allianz", d: "Avance até o Palmeiras.", f: { mv: 37 } },
+  { t: "Clássico no Beira-Rio", d: "Avance até o Internacional. Se passar pela Largada, receba o bônus da volta.", f: { mv: 19 } },
+  { t: "Disputa de pênaltis!", d: "Escolha um adversário. Quem vencer leva R$ 150 do outro.", f: { pen: 150 } }
+];
+const MKT_CARDS = [
+  { t: "Bicho pela vitória", d: "Avance até a Largada e receba o bônus da volta.", f: { mv: 0 } },
+  { t: "Erro na folha a seu favor", d: "Receba R$ 200.", f: { in: 200 } },
+  { t: "Departamento médico", d: "Pague R$ 50.", f: { out: 50 } },
+  { t: "Venda de camisas", d: "Receba R$ 50.", f: { in: 50 } },
+  { t: "Efeito suspensivo", d: "Guarde esta carta: ela tira você do STJD de graça.", f: { free: 1 } },
+  { t: "Briga no vestiário", d: "Vá direto para o STJD, sem passar pela Largada.", f: { jail: 1 } },
+  { t: "Bilheteria do clássico", d: "Receba R$ 50 de cada jogador.", f: { each: 50 } },
+  { t: "Meta batida", d: "Receba R$ 100 de bônus.", f: { in: 100 } },
+  { t: "Restituição de imposto", d: "Receba R$ 20.", f: { in: 20 } },
+  { t: "Aniversário no vestiário", d: "Receba R$ 10 de cada jogador.", f: { each: 10 } },
+  { t: "Seguro dos jogadores", d: "Receba R$ 100.", f: { in: 100 } },
+  { t: "Lesão grave no elenco", d: "Pague R$ 100 de tratamento.", f: { out: 100 } },
+  { t: "Escolinha de futebol", d: "Pague R$ 50 de mensalidade.", f: { out: 50 } },
+  { t: "Consultoria de scout", d: "Receba R$ 25.", f: { in: 25 } },
+  { t: "Vistoria dos bombeiros", d: "Pague R$ 40 por nível de estádio acima do Campinho e R$ 120 por Arena Monumental.", f: { rep: [40, 120] } },
+  { t: "Prêmio da Copa do Brasil", d: "Receba R$ 100.", f: { in: 100 } }
+];
+
+if (typeof module !== "undefined") module.exports = { GROUPS, BOARD, LEVELS, LIT_RENT, RENT_MULT, UP_MULT, TAKEOVER, LAP_BONUS, VAR_CARDS, MKT_CARDS };

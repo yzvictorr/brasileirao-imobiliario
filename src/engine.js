@@ -1,0 +1,449 @@
+/* ===== Brasileirão Imobiliário: regras do jogo =====
+   Roda no servidor da sala (Cloudflare) e nos testes. O estado S fica só no servidor;
+   cada jogador recebe view(S, pid). Precisa de dados.js carregado antes. */
+
+const COLORS = ["#f7c948", "#3fa9f5", "#ff4d61", "#19c37d", "#a98bff", "#ff8a3d", "#2fe0c0", "#ff9ecb"];
+const MAX_PLAYERS = 8;
+const DEF = { cash: 1500, inst: 1, mins: 60, crit: "dinheiro", tTurn: 60, bicho: 1, leilao: 1 };
+const JAIL = 10, JAIL_FEE = 50;
+const STEP_MS = 230, CARD_MS = 3200, PEN_SHOW = 2300, OFF_MS = 3500;
+const LITS = [5, 15, 25, 35], UTILS = [12, 28];
+
+function rnd(n) { return Math.floor(Math.random() * n); }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function cleanTxt(s, n) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, n); }
+function money(n) { return "R$ " + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+function buyable(i) { const k = BOARD[i].k; return k === "club" || k === "lit" || k === "util"; }
+function priceOf(i) { return BOARD[i].price; }
+function groupIdx(g) { return BOARD.map((b, i) => b.k === "club" && b.g === g ? i : -1).filter(i => i >= 0); }
+
+function newGame(code, pid, name) {
+  const S = { code, owner: pid, hostPid: pid, phase: "lobby", settings: Object.assign({}, DEF), players: [], own: {}, turn: null, order: [], pot: 0, decks: { var: [], mkt: [] }, trades: [], chat: [], log: [], on: {}, rev: 0, seqs: {}, uid: code + ":" + Date.now(), tid: 0, fx: null };
+  addPlayer(S, pid, name);
+  return S;
+}
+function addPlayer(S, pid, name) {
+  if (S.players.some(p => p.pid === pid) || S.players.length >= MAX_PLAYERS) return false;
+  const used = new Set(S.players.map(p => p.color));
+  const color = COLORS.find(c => !used.has(c)) || COLORS[S.players.length % COLORS.length];
+  S.players.push({ pid, name: cleanTxt(name, 16) || "Jogador", color, av: "", money: 0, pos: 0, jail: false, jt: 0, free: 0, out: false, debtTo: null });
+  return true;
+}
+function P(S, pid) { return S.players.find(p => p.pid === pid); }
+function isOn(S, pid) { return !S.on || S.on[pid] !== 0; }
+function alive(S) { return S.players.filter(p => !p.out); }
+function addLog(S, txt, k, t) { S.log.push({ txt, k: k || "", t: t || 0 }); if (S.log.length > 80) S.log.splice(0, S.log.length - 80); }
+function nm(S, pid) { const p = P(S, pid); return p ? p.name : "?"; }
+function fx(S, o, t) { S.fxN = (S.fxN || 0) + 1; S.fxl = (S.fxl || []).concat([Object.assign({ id: S.fxN, t }, o)]).slice(-10); } // eventos para as animações dos clientes
+
+/* ---------- posse e valores ---------- */
+function ownerOf(S, i) { const o = S.own[i]; return o ? o.pid : null; }
+function ownsGroup(S, pid, g) { return groupIdx(g).every(i => ownerOf(S, i) === pid); }
+function groupClean(S, g) { return groupIdx(g).every(i => !S.own[i] || !S.own[i].lvl); }
+function countKind(S, pid, list) { return list.filter(i => ownerOf(S, i) === pid).length; }
+function propsOf(S, pid) { return Object.keys(S.own).map(Number).filter(i => S.own[i].pid === pid).sort((a, b) => a - b); }
+function r5(x) { return Math.round(x / 5) * 5; }
+function patrimonio(S, p) { return p.money + propsOf(S, p.pid).reduce((s, i) => s + (S.own[i].inv || priceOf(i)), 0); }
+function clubRent(b, lvl, full) { return r5(b.price * RENT_MULT[lvl] * (b.big ? 1.25 : 1) * (full ? 2 : 1)); }
+function rentOf(S, i, diceSum, opt) {
+  const b = BOARD[i], o = S.own[i]; opt = opt || {};
+  if (!o) return 0;
+  if (b.k === "club") return clubRent(b, o.lvl || 1, ownsGroup(S, o.pid, b.g));
+  if (b.k === "lit") return LIT_RENT[countKind(S, o.pid, LITS) - 1] * (opt.x2 ? 2 : 1);
+  if (b.k === "util") return diceSum * (opt.u10 || countKind(S, o.pid, UTILS) === 2 ? 10 : 4);
+  return 0;
+}
+function maxLvl(i) { return BOARD[i].k === "club" ? 4 : 1; }
+function upCost(i, lvl) { return r5(priceOf(i) * UP_MULT[lvl]); }           // custo para chegar no nível lvl
+function takeCost(S, i) { return r5((S.own[i].inv || priceOf(i)) * TAKEOVER); }
+function canTake(S, i) { const o = S.own[i]; return !!o && (o.lvl || 1) < 4; }
+function sellVal(S, i) { return Math.floor((S.own[i].inv || priceOf(i)) / 2); }
+function giveProp(S, i, pid, t) { // muda o dono e avisa se completou um estado
+  const b = BOARD[i]; S.own[i].pid = pid;
+  if (b.k === "club" && ownsGroup(S, pid, b.g)) { fx(S, { k: "state", pid, g: b.g }, t); addLog(S, `${nm(S, pid)} completou ${GROUPS[b.g].name}! Ingresso em dobro em todos os clubes do estado`, "state", t); }
+}
+
+/* ---------- dinheiro ---------- */
+function pay(S, from, toPid, amt, t) { // from: jogador; toPid: pid, "bank" ou "pot"
+  if (amt <= 0) return;
+  from.money -= amt;
+  if (toPid === "pot") S.pot += amt;
+  else if (toPid && toPid !== "bank") { const to = P(S, toPid); if (to) to.money += amt; }
+  if (from.money < 0) from.debtTo = toPid === "pot" ? "bank" : toPid;
+}
+function gain(S, p, amt, t) { p.money += amt; if (p.money >= 0) p.debtTo = null; }
+function taxTo(S) { return S.settings.bicho ? "pot" : "bank"; }
+
+/* ---------- vitória ---------- */
+function sideSquares(s) { const r = []; for (let i = s * 10 + 1; i < s * 10 + 10; i++) if (buyable(i)) r.push(i); return r; }
+function instantWin(S, pid) {
+  if (countKind(S, pid, LITS) === 4) return "Fechou os 4 clubes do Litoral";
+  for (let s = 0; s < 4; s++) if (sideSquares(s).every(i => ownerOf(S, i) === pid)) return "Fechou uma linha inteira do tabuleiro";
+  const full = GROUPS.filter(g => ownsGroup(S, pid, g.id)).length;
+  if (full >= 3) return "Fechou 3 estados";
+  return null;
+}
+function ranking(S) {
+  const key = p => S.settings.crit === "patrimonio" ? patrimonio(S, p) : p.money;
+  return S.players.slice().sort((a, b) => (a.out - b.out) || (b.out ? (b.outT || 0) - (a.outT || 0) : key(b) - key(a))).map(p => ({ pid: p.pid, money: p.money, pat: patrimonio(S, p), out: p.out }));
+}
+function finish(S, pid, reason, t) {
+  S.phase = "final"; S.win = { pid, reason, rank: ranking(S), t };
+  if (pid) { S.win.rank = [S.win.rank.find(r => r.pid === pid)].concat(S.win.rank.filter(r => r.pid !== pid)); }
+  S.turn = null; S.trades = []; addLog(S, (pid ? nm(S, pid) + " venceu! " : "") + reason, "win", t);
+}
+function checkWin(S, t) {
+  if (S.phase !== "game") return false;
+  const live = alive(S);
+  if (live.length === 1) { finish(S, live[0].pid, "Último que sobrou: todos os outros faliram", t); return true; }
+  if (!S.settings.inst) return false;
+  for (const p of live) { const r = instantWin(S, p.pid); if (r) { finish(S, p.pid, r, t); return true; } }
+  return false;
+}
+function timeUp(S, t) {
+  const r = ranking(S).filter(x => !x.out);
+  finish(S, r[0].pid, "Acabou o tempo: " + (S.settings.crit === "patrimonio" ? "maior patrimônio" : "mais dinheiro em caixa"), t);
+}
+
+/* ---------- turnos ---------- */
+function dlFor(S, t, sec) { const s = sec != null ? sec : S.settings.tTurn; return s ? t + s * 1000 : 0; }
+function cur(S) { return S.turn && P(S, S.turn.pid); }
+function startTurn(S, pid, t) {
+  S.turn = { pid, step: "roll", dice: S.turn ? S.turn.dice : null, dbl: 0, rolled: false, dl: dlFor(S, t), n: (S.turn ? S.turn.n : 0) + 1 };
+}
+function nextTurn(S, t) {
+  if (S.settings.mins && t >= S.endAt) { timeUp(S, t); return; }
+  const ids = S.order.filter(pid => !P(S, pid).out); if (!ids.length) return;
+  const i = S.order.indexOf(S.turn ? S.turn.pid : null);
+  let nx = null; for (let k = 1; k <= S.order.length; k++) { const c = S.order[(i + k) % S.order.length]; if (!P(S, c).out) { nx = c; break; } }
+  startTurn(S, nx, t);
+}
+function setStep(S, step, t, dl) { S.turn.step = step; S.turn.dl = dl === undefined ? dlFor(S, t) : dl; }
+function moveBy(S, p, n, t, opt) {
+  opt = opt || {};
+  const from = p.pos, to = ((from + n) % 40 + 40) % 40;
+  if (n > 0 && to < from || (n === 40)) { p.money += LAP_BONUS; p.laps = (p.laps || 0) + 1; p.debtTo = p.money >= 0 ? null : p.debtTo; fx(S, { k: "lap", pid: p.pid, n: p.laps }, t); addLog(S, `${nm(S, p.pid)} completou a ${p.laps}ª volta: +${money(LAP_BONUS)} de bônus`, "go", t); }
+  p.pos = to;
+  S.turn.mv = { from, n, t }; S.turn.x2 = !!opt.x2; S.turn.u10 = !!opt.u10;
+  setStep(S, "moving", t, t + 350 + Math.abs(n) * STEP_MS);
+}
+function sendJail(S, p, t, why) {
+  const from = p.pos; p.pos = JAIL; p.jail = true; p.jt = 0; S.turn.dbl = 0;
+  S.turn.mv = { from, n: 0, t, jump: 1 };
+  addLog(S, nm(S, p.pid) + " foi suspenso pelo STJD" + (why ? " (" + why + ")" : ""), "jail", t);
+  setStep(S, "end", t);
+}
+function draw(S, kind) {
+  const deck = S.decks[kind], src = kind === "var" ? VAR_CARDS : MKT_CARDS;
+  if (!deck.length) S.decks[kind] = shuffle(src.map((c, i) => i));
+  return S.decks[kind].shift();
+}
+function land(S, t) {
+  const p = cur(S), i = p.pos, b = BOARD[i];
+  if (buyable(i)) {
+    const o = S.own[i];
+    if (!o) { setStep(S, "buy", t); return; }
+    if (o.pid !== p.pid) {
+      const r = rentOf(S, i, S.turn.dice ? S.turn.dice[0] + S.turn.dice[1] : 7, S.turn);
+      pay(S, p, o.pid, r, t); fx(S, { k: "rent", pid: p.pid, to: o.pid, amt: r, i }, t);
+      addLog(S, `${p.name} pagou ${money(r)} de ${b.k === "util" ? "patrocínio" : "ingresso"} para ${nm(S, o.pid)} (${b.n})`, "rent", t);
+      if (canTake(S, i) && p.money >= takeCost(S, i)) { setStep(S, "takeover", t); return; }
+      return afterLand(S, t);
+    }
+    if (o.lvl < maxLvl(i) && p.money >= upCost(i, o.lvl + 1)) { setStep(S, "upgrade", t); return; }
+    return afterLand(S, t);
+  }
+  if (b.k === "tax") { pay(S, p, taxTo(S), b.amt, t); addLog(S, `${p.name} pagou ${money(b.amt)} de ${b.n}`, "tax", t); return afterLand(S, t); }
+  if (b.k === "var" || b.k === "mkt") { S.turn.card = { kind: b.k, id: draw(S, b.k), t }; setStep(S, "card", t, t + CARD_MS); return; }
+  if (b.k === "gojail") { sendJail(S, p, t, "expulso"); return; }
+  if (b.k === "park" && S.settings.bicho && S.pot > 0) { const v = S.pot; S.pot = 0; gain(S, p, v, t); addLog(S, `${p.name} ganhou o bicho acumulado: ${money(v)}`, "gain", t); }
+  return afterLand(S, t);
+}
+function afterLand(S, t) {
+  const p = cur(S); if (!p || S.phase !== "game") return;
+  if (checkWin(S, t)) return;
+  if (!p.jail && S.turn.dbl > 0 && S.turn.dbl < 3 && S.turn.lastDbl) { setStep(S, "roll", t); S.turn.again = 1; return; }
+  setStep(S, "end", t);
+}
+function roll(S, p, t) {
+  const d = [1 + rnd(6), 1 + rnd(6)], dbl = d[0] === d[1];
+  S.turn.dice = d; S.turn.rollT = t; S.turn.rolled = true; S.turn.lastDbl = dbl; S.turn.again = 0; S.turn.card = null;
+  if (p.jail) {
+    p.jt++;
+    if (dbl) { p.jail = false; p.jt = 0; S.turn.lastDbl = false; addLog(S, `${p.name} tirou dupla (${d[0]}+${d[1]}) e saiu do STJD`, "jail", t); moveBy(S, p, d[0] + d[1], t); return; }
+    if (p.jt >= 3) { pay(S, p, "bank", JAIL_FEE, t); p.jail = false; p.jt = 0; addLog(S, `${p.name} cumpriu a suspensão e pagou ${money(JAIL_FEE)}`, "jail", t); moveBy(S, p, d[0] + d[1], t); return; }
+    addLog(S, `${p.name} não tirou dupla (${d[0]}+${d[1]}) e segue suspenso`, "jail", t); setStep(S, "end", t); return;
+  }
+  if (dbl) { S.turn.dbl++; if (S.turn.dbl >= 3) { sendJail(S, p, t, "3 duplas seguidas"); return; } }
+  addLog(S, `${p.name} tirou ${d[0]} + ${d[1]}${dbl ? " (dupla!)" : ""}`, "dice", t);
+  moveBy(S, p, d[0] + d[1], t);
+}
+
+/* ---------- cartas ---------- */
+function applyCard(S, t) {
+  const p = cur(S), c = S.turn.card, card = (c.kind === "var" ? VAR_CARDS : MKT_CARDS)[c.id], f = card.f;
+  c.done = 1;
+  addLog(S, `${p.name} · ${c.kind === "var" ? "VAR" : "Mercado da Bola"}: ${card.t}`, "card", t);
+  if (f.mv != null) { const n = (f.mv - p.pos + 40) % 40; if (n === 0) return land(S, t); return moveBy(S, p, n, t); }
+  if (f.nlit) { const tgt = LITS.find(i => i > p.pos) != null ? LITS.find(i => i > p.pos) : LITS[0]; return moveBy(S, p, (tgt - p.pos + 40) % 40, t, { x2: 1 }); }
+  if (f.nutil) { const tgt = UTILS.find(i => i > p.pos) != null ? UTILS.find(i => i > p.pos) : UTILS[0]; return moveBy(S, p, (tgt - p.pos + 40) % 40, t, { u10: 1 }); }
+  if (f.back) return moveBy(S, p, -f.back, t);
+  if (f.jail) return sendJail(S, p, t);
+  if (f.free) { p.free++; return afterLand(S, t); }
+  if (f.in) { gain(S, p, f.in, t); return afterLand(S, t); }
+  if (f.out) { pay(S, p, taxTo(S), f.out, t); return afterLand(S, t); }
+  if (f.each) {
+    alive(S).forEach(o => { if (o.pid === p.pid) return; if (f.each > 0) pay(S, o, p.pid, f.each, t); else pay(S, p, o.pid, -f.each, t); });
+    return afterLand(S, t);
+  }
+  if (f.rep) {
+    let h = 0, a = 0; propsOf(S, p.pid).forEach(i => { if (BOARD[i].k !== "club") return; const l = S.own[i].lvl || 1; if (l === 4) a++; else h += l - 1; });
+    const v = h * f.rep[0] + a * f.rep[1]; if (v) pay(S, p, taxTo(S), v, t);
+    addLog(S, `${p.name} pagou ${money(v)} de reforma`, "tax", t);
+    return afterLand(S, t);
+  }
+  if (f.pen) {
+    const opp = alive(S).filter(o => o.pid !== p.pid);
+    if (!opp.length) return afterLand(S, t);
+    S.turn.pen = { prize: f.pen, a: p.pid, b: null };
+    setStep(S, "pickpen", t, t + 25000); return;
+  }
+  return afterLand(S, t);
+}
+
+/* ---------- disputa de pênaltis ---------- */
+function penStart(S, b, t) {
+  const pen = S.turn.pen; pen.b = b; pen.kicks = []; pen.ch = {}; pen.showT = 0;
+  addLog(S, `Disputa de pênaltis: ${nm(S, pen.a)} × ${nm(S, b)}`, "pen", t);
+  penNext(S, t); setStep(S, "pen", t, 0);
+}
+function penKicker(pen) { const n = pen.kicks.length; return n % 2 === 0 ? pen.a : pen.b; }
+function penScore(pen, pid) { return pen.kicks.filter(k => k.k === pid && k.g).length; }
+function penNext(S, t) { const pen = S.turn.pen; pen.kicker = penKicker(pen); pen.keeper = pen.kicker === pen.a ? pen.b : pen.a; pen.ch = {}; pen.dl = t + 14000; pen.showT = 0; }
+function penOver(pen) {
+  const n = pen.kicks.length, A = penScore(pen, pen.a), B = penScore(pen, pen.b);
+  const ka = Math.ceil(n / 2), kb = Math.floor(n / 2);
+  if (n <= 6) { const ra = 3 - ka, rb = 3 - kb; if (A + ra < B || B + rb < A) return true; if (n === 6) return A !== B; return false; }
+  if (n % 2 === 0) return A !== B || n >= 16;
+  return false;
+}
+function penResolve(S, t) {
+  const pen = S.turn.pen, k = pen.ch[pen.kicker], s = pen.ch[pen.keeper];
+  const kc = k != null ? k : rnd(3), sv = s != null ? s : rnd(3);
+  const goal = kc !== sv;
+  pen.kicks.push({ k: pen.kicker, kc, sv, g: goal }); pen.showT = t; pen.dl = 0;
+}
+function penFinish(S, t) {
+  const pen = S.turn.pen, A = penScore(pen, pen.a), B = penScore(pen, pen.b);
+  pen.done = 1;
+  if (A === B) addLog(S, `Pênaltis terminaram empatados (${A} × ${B}). Ninguém paga.`, "pen", t);
+  else {
+    const w = A > B ? pen.a : pen.b, l = w === pen.a ? pen.b : pen.a;
+    pay(S, P(S, l), w, pen.prize, t);
+    addLog(S, `${nm(S, w)} venceu nos pênaltis (${Math.max(A, B)} × ${Math.min(A, B)}) e levou ${money(pen.prize)} de ${nm(S, l)}`, "pen", t);
+  }
+  S.turn.penLast = { a: pen.a, b: pen.b, A, B, t };
+  S.turn.pen = null; afterLand(S, t);
+}
+
+/* ---------- leilão ---------- */
+function startAuction(S, t) {
+  const i = cur(S).pos;
+  S.turn.auc = { i, bid: 0, by: null, dl: t + 15000, t };
+  addLog(S, `Leilão do ${BOARD[i].n}!`, "auc", t);
+  setStep(S, "auction", t, 0);
+}
+function closeAuction(S, t) {
+  const a = S.turn.auc; S.turn.auc = null; S.turn.aucLast = { i: a.i, by: a.by, bid: a.bid, t };
+  if (a.by) { const p = P(S, a.by); pay(S, p, "bank", a.bid, t); S.own[a.i] = { pid: null, lvl: 1, inv: priceOf(a.i) }; fx(S, { k: "buy", i: a.i, pid: a.by, auc: 1 }, t); giveProp(S, a.i, a.by, t); addLog(S, `${p.name} arrematou o ${BOARD[a.i].n} por ${money(a.bid)}`, "buy", t); }
+  else addLog(S, `Ninguém deu lance no ${BOARD[a.i].n}`, "auc", t);
+  afterLand(S, t);
+}
+
+/* ---------- falência ---------- */
+function bankrupt(S, p, t) {
+  const to = p.debtTo && p.debtTo !== "bank" ? P(S, p.debtTo) : null;
+  propsOf(S, p.pid).forEach(i => {
+    const o = S.own[i];
+    if (to && !to.out) giveProp(S, i, to.pid, t);
+    else delete S.own[i];
+  });
+  p.out = true; p.outT = t; p.money = 0; p.free = 0; p.jail = false;
+  S.trades = S.trades.filter(x => x.from !== p.pid && x.to !== p.pid);
+  addLog(S, `${p.name} faliu${to ? " e entregou tudo para " + to.name : ""}`, "out", t);
+  if (checkWin(S, t)) return;
+  if (S.turn && S.turn.pid === p.pid) nextTurn(S, t);
+  else if (S.turn && S.turn.pen && (S.turn.pen.a === p.pid || S.turn.pen.b === p.pid)) { S.turn.pen = null; afterLand(S, t); }
+}
+function sellBank(S, p, i, t) { const v = sellVal(S, i); delete S.own[i]; p.money += v; if (p.money >= 0) p.debtTo = null; addLog(S, `${p.name} vendeu o ${BOARD[i].n} para o banco por ${money(v)}`, "sell", t); }
+function liquidate(S, p, t) { // tempo esgotado com dívida: vende as propriedades mais baratas sozinho
+  let guard = 0;
+  while (p.money < 0 && guard++ < 60) {
+    const L = propsOf(S, p.pid).sort((a, b) => sellVal(S, a) - sellVal(S, b)); if (!L.length) break;
+    sellBank(S, p, L.find(i => sellVal(S, i) >= -p.money) != null ? L.find(i => sellVal(S, i) >= -p.money) : L[L.length - 1], t);
+  }
+  if (p.money < 0) bankrupt(S, p, t);
+}
+
+/* ---------- negociações ---------- */
+function tradeOk(S, x) {
+  const A = P(S, x.from), B = P(S, x.to); if (!A || !B || A.out || B.out) return false;
+  if (x.give.some(i => ownerOf(S, i) !== A.pid) || x.get.some(i => ownerOf(S, i) !== B.pid)) return false;
+  if (x.gm > Math.max(0, A.money) || x.tm > Math.max(0, B.money)) return false;
+  return x.give.length + x.get.length + x.gm + x.tm > 0;
+}
+
+/* ---------- ações ---------- */
+function applyAction(S, a, pid, t) {
+  if (!a || typeof a !== "object") return false;
+  const p = P(S, pid);
+  if (a.t === "join") { if (S.phase !== "lobby") return false; return addPlayer(S, pid, a.name); }
+  if (a.t === "chat") { const txt = cleanTxt(a.txt, 200); if (!txt) return false; const n = p ? p.name : "Visitante"; S.chat.push({ n, c: p ? p.color : "#8d9bb4", txt, t }); if (S.chat.length > 60) S.chat.splice(0, S.chat.length - 60); return true; }
+  if (a.t === "avatar") { if (!p) return false; p.av = cleanTxt(a.av, 4); return true; }
+  if (!p) return false;
+  const host = pid === S.hostPid;
+
+  if (S.phase === "lobby") {
+    if (a.t === "leave") { S.players = S.players.filter(x => x.pid !== pid); return true; }
+    if (a.t === "rename") { const n = cleanTxt(a.name, 16); if (!n) return false; p.name = n; return true; }
+    if (a.t === "kick") { if (!host || a.pid === pid) return false; S.players = S.players.filter(x => x.pid !== a.pid); return true; }
+    if (a.t === "color") { if (!COLORS.includes(a.c) || S.players.some(x => x.color === a.c)) return false; p.color = a.c; return true; }
+    if (a.t === "set") {
+      if (!host) return false; const st = S.settings, v = a.v;
+      const opts = { cash: [1500, 2000, 2500], inst: [0, 1], mins: [0, 30, 45, 60, 90, 120], crit: ["dinheiro", "patrimonio"], tTurn: [0, 30, 60, 90], bicho: [0, 1], leilao: [0, 1] };
+      if (!opts[a.k]) return false; const val = typeof opts[a.k][0] === "number" ? +v : String(v);
+      if (!opts[a.k].includes(val)) return false;
+      if (a.k === "inst" && !val && !st.mins) st.mins = 60; // precisa de algum jeito de acabar
+      if (a.k === "mins" && !val && !st.inst) return false;
+      st[a.k] = val; return true;
+    }
+    if (a.t === "start") {
+      if (!host || S.players.length < 2) return false;
+      S.players.forEach(x => { x.money = S.settings.cash; x.pos = 0; x.laps = 0; x.jail = false; x.jt = 0; x.free = 0; x.out = false; x.debtTo = null; delete x.outT; });
+      S.order = shuffle(S.players.map(x => x.pid)); S.own = {}; S.pot = 0; S.trades = []; S.log = []; S.win = null; S.fxl = [];
+      S.decks = { var: shuffle(VAR_CARDS.map((c, i) => i)), mkt: shuffle(MKT_CARDS.map((c, i) => i)) };
+      S.phase = "game"; S.startT = t; S.endAt = S.settings.mins ? t + S.settings.mins * 60000 : 0; S.turn = null;
+      addLog(S, "Bola rolando! Ordem: " + S.order.map(x => nm(S, x)).join(", "), "start", t);
+      startTurn(S, S.order[0], t); S.turn.n = 1; return true;
+    }
+    return false;
+  }
+
+  if (S.phase === "final") {
+    if (a.t === "again" && host) { S.phase = "lobby"; S.turn = null; S.win = null; S.own = {}; S.log = []; S.trades = []; S.fxl = []; return true; }
+    return false;
+  }
+
+  /* ---- partida ---- */
+  if (p.out) return false;
+  const T = S.turn, mine = T && T.pid === pid;
+  // vender para o banco (para pagar dívidas) vale a qualquer hora
+  if (a.t === "sellbank") { const i = +a.i, o = S.own[i]; if (!o || o.pid !== pid) return false; sellBank(S, p, i, t); return true; }
+  if (a.t === "offer") {
+    const to = P(S, a.to); if (!to || to.out || to.pid === pid) return false;
+    const ints = l => Array.isArray(l) ? [...new Set(l.map(Number).filter(i => i >= 0 && i < 40))].slice(0, 28) : [];
+    const x = { id: ++S.tid, from: pid, to: to.pid, give: ints(a.give), get: ints(a.get), gm: Math.max(0, Math.floor(+a.gm || 0)), tm: Math.max(0, Math.floor(+a.tm || 0)), t };
+    if (!tradeOk(S, x)) return false;
+    S.trades = S.trades.filter(y => y.from !== pid); S.trades.push(x);
+    addLog(S, `${p.name} fez uma proposta para ${to.name}`, "trade", t); return true;
+  }
+  if (a.t === "tcan" || a.t === "trej" || a.t === "tacc") {
+    const x = S.trades.find(y => y.id === +a.id); if (!x) return false;
+    if (a.t === "tcan" && x.from !== pid) return false;
+    if ((a.t === "trej" || a.t === "tacc") && x.to !== pid) return false;
+    S.trades = S.trades.filter(y => y !== x);
+    if (a.t === "trej") { addLog(S, `${p.name} recusou a proposta de ${nm(S, x.from)}`, "trade", t); return true; }
+    if (a.t === "tcan") return true;
+    if (!tradeOk(S, x)) { addLog(S, "A proposta não vale mais (alguma coisa mudou)", "trade", t); return true; }
+    const A = P(S, x.from), B = P(S, x.to);
+    x.give.forEach(i => giveProp(S, i, B.pid, t)); x.get.forEach(i => giveProp(S, i, A.pid, t));
+    A.money += x.tm - x.gm; B.money += x.gm - x.tm;
+    [A, B].forEach(z => { if (z.money >= 0) z.debtTo = null; });
+    S.trades = S.trades.filter(y => tradeOk(S, y));
+    addLog(S, `Negócio fechado entre ${A.name} e ${B.name}!`, "trade", t);
+    checkWin(S, t);
+    return true;
+  }
+  if (a.t === "bankrupt") { if (p.money >= 0) return false; bankrupt(S, p, t); return true; }
+  if (a.t === "bid") {
+    if (!T || T.step !== "auction") return false; const A = T.auc;
+    const v = Math.floor(+a.v || 0); if (v <= A.bid || v > p.money || v < 1) return false;
+    A.bid = v; A.by = pid; A.dl = Math.max(A.dl, t + 6000); return true;
+  }
+  if (a.t === "pen") {
+    if (!T || T.step !== "pen" || !T.pen || T.pen.showT) return false; const pen = T.pen;
+    if (pid !== pen.kicker && pid !== pen.keeper) return false; const v = +a.v; if (![0, 1, 2].includes(v) || pen.ch[pid] != null) return false;
+    pen.ch[pid] = v; if (pen.ch[pen.kicker] != null && pen.ch[pen.keeper] != null) penResolve(S, t); return true;
+  }
+  if (!mine) return false;
+  if (a.t === "roll") { if (T.step !== "roll" || p.money < 0) return false; roll(S, p, t); return true; }
+  if (a.t === "jailpay") { if (T.step !== "roll" || !p.jail || p.money < JAIL_FEE) return false; pay(S, p, "bank", JAIL_FEE, t); p.jail = false; p.jt = 0; addLog(S, `${p.name} pagou a multa e saiu do STJD`, "jail", t); return true; }
+  if (a.t === "jailcard") { if (T.step !== "roll" || !p.jail || !p.free) return false; p.free--; p.jail = false; p.jt = 0; addLog(S, `${p.name} usou o efeito suspensivo e saiu do STJD`, "jail", t); return true; }
+  if (a.t === "buy") {
+    if (T.step !== "buy") return false; const i = p.pos; if (p.money < priceOf(i)) return false;
+    pay(S, p, "bank", priceOf(i), t); S.own[i] = { pid: null, lvl: 1, inv: priceOf(i) };
+    fx(S, { k: "buy", i, pid }, t); giveProp(S, i, pid, t); addLog(S, `${p.name} comprou o ${BOARD[i].n} por ${money(priceOf(i))}`, "buy", t);
+    afterLand(S, t); return true;
+  }
+  if (a.t === "takeover") {
+    if (T.step !== "takeover") return false; const i = p.pos, o = S.own[i]; if (!o || !canTake(S, i)) return false;
+    const c = takeCost(S, i); if (p.money < c) return false; const old = o.pid;
+    pay(S, p, old, c, t); fx(S, { k: "take", i, pid, from: old, amt: c }, t); giveProp(S, i, pid, t); addLog(S, `${p.name} RECOMPROU o ${BOARD[i].n} de ${nm(S, old)} por ${money(c)}!`, "take", t);
+    afterLand(S, t); return true;
+  }
+  if (a.t === "upgrade") {
+    if (T.step !== "upgrade") return false; const i = p.pos, o = S.own[i]; if (!o || o.pid !== pid || o.lvl >= maxLvl(i)) return false;
+    const c = upCost(i, o.lvl + 1); if (p.money < c) return false;
+    pay(S, p, "bank", c, t); o.lvl++; o.inv = (o.inv || priceOf(i)) + c;
+    fx(S, { k: "up", i, pid, lvl: o.lvl }, t); addLog(S, `${p.name} construiu ${o.lvl === 4 && BOARD[i].st ? "o " + BOARD[i].st : LEVELS[o.lvl]} no ${BOARD[i].n}${o.lvl === 4 ? " (agora ninguém recompra!)" : ""}`, "build", t);
+    afterLand(S, t); return true;
+  }
+  if (a.t === "skip") { if (T.step !== "takeover" && T.step !== "upgrade") return false; afterLand(S, t); return true; }
+  if (a.t === "pass") { if (T.step !== "buy") return false; if (S.settings.leilao && alive(S).length > 1) startAuction(S, t); else afterLand(S, t); return true; }
+  if (a.t === "penpick") {
+    if (T.step !== "pickpen") return false; const o = P(S, a.pid); if (!o || o.out || o.pid === pid) return false;
+    penStart(S, o.pid, t); return true;
+  }
+  if (a.t === "end") { if (T.step !== "end" || p.money < 0) return false; nextTurn(S, t); return true; }
+  return false;
+}
+
+/* ---------- relógio do servidor ---------- */
+function gameTick(S, t) {
+  if (S.phase !== "game" || !S.turn) return false;
+  const T = S.turn, p = cur(S); let ch = false;
+  S.trades = S.trades.filter(x => { if (t - x.t > 180000) { ch = true; return false; } return true; });
+  // jogador da vez caiu: decide rápido por ele
+  if (p && !isOn(S, p.pid) && ["roll", "buy", "end", "pickpen", "takeover", "upgrade"].includes(T.step) && (!T.dl || T.dl - t > OFF_MS)) { T.dl = t + OFF_MS; ch = true; }
+  if (S.settings.mins && t >= S.endAt && ["roll", "end"].includes(T.step)) { timeUp(S, t); return true; }
+  if (T.step === "moving" && t >= T.dl) { land(S, t); return true; }
+  if (T.step === "card" && t >= T.dl) { applyCard(S, t); return true; }
+  if (T.step === "auction") { if (t >= T.auc.dl) { closeAuction(S, t); return true; } return ch; }
+  if (T.step === "pen") {
+    const pen = T.pen;
+    if (pen.showT) { if (t - pen.showT >= PEN_SHOW) { if (penOver(pen)) penFinish(S, t); else penNext(S, t); return true; } return ch; }
+    [pen.kicker, pen.keeper].forEach(x => { if (!isOn(S, x) && pen.ch[x] == null && pen.dl - t > OFF_MS) { pen.dl = t + OFF_MS; ch = true; } });
+    if (t >= pen.dl) { penResolve(S, t); return true; }
+    return ch;
+  }
+  if (!T.dl || t < T.dl) return ch;
+  // tempo esgotado
+  if (p.money < 0 && ["roll", "end"].includes(T.step)) { liquidate(S, p, t); if (S.phase === "game" && S.turn === T) T.dl = dlFor(S, t); return true; }
+  if (T.step === "roll") { if (p.jail && p.free) { p.free--; p.jail = false; p.jt = 0; addLog(S, `${p.name} usou o efeito suspensivo`, "jail", t); } roll(S, p, t); return true; }
+  if (T.step === "buy") { applyAction(S, { t: "pass" }, p.pid, t); return true; }
+  if (T.step === "takeover" || T.step === "upgrade") { afterLand(S, t); return true; }
+  if (T.step === "pickpen") { const o = alive(S).filter(x => x.pid !== p.pid); penStart(S, o[rnd(o.length)].pid, t); return true; }
+  if (T.step === "end") { nextTurn(S, t); return true; }
+  return ch;
+}
+
+/* ---------- o que cada jogador recebe ---------- */
+function view(S, pid) {
+  const V = JSON.parse(JSON.stringify(S));
+  delete V.decks; delete V.seqs; V.seq = (S.seqs || {})[pid] || 0;
+  if (V.turn && V.turn.pen && !V.turn.pen.showT) { const ch = V.turn.pen.ch; V.turn.pen.chosen = Object.keys(ch); V.turn.pen.ch = ch[pid] != null ? { [pid]: ch[pid] } : {}; }
+  if (V.turn && V.turn.card) { const c = V.turn.card; c.card = (c.kind === "var" ? VAR_CARDS : MKT_CARDS)[c.id]; }
+  return V;
+}
+
+if (typeof module !== "undefined") module.exports = { DEF, newGame, applyAction, gameTick, view, P, patrimonio, rentOf, instantWin, ranking, propsOf, ownsGroup, groupIdx, penOver, sideSquares, takeCost, upCost, clubRent };

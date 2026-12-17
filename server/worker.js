@@ -1,0 +1,713 @@
+// GERADO pelo build.py a partir de src/. Não edite aqui.
+/* ===== Brasileirão Imobiliário: tabuleiro e cartas =====
+   40 casas, no sentido do jogo (0 = Largada). Para trocar um clube, mude só o nome, a sigla e as cores. */
+
+// grupos (os "estados"): quem completa um grupo pode construir
+const GROUPS = [
+  { id: 0, name: "Goiás", color: "#9a5b34" },
+  { id: 1, name: "Nordeste", color: "#7cd1f5" },
+  { id: 2, name: "Paraná", color: "#e0489b" },
+  { id: 3, name: "Rio Grande do Sul", color: "#f7941d" },
+  { id: 4, name: "Minas Gerais", color: "#ef3b36" },
+  { id: 5, name: "Rio de Janeiro", color: "#ffd42a" },
+  { id: 6, name: "São Paulo", color: "#1fb25a" },
+  { id: 7, name: "Os Gigantes", color: "#2f6fe0" }
+];
+// cada clube tem o seu preço. big = clube grande (⭐): ingresso 25% mais caro
+// st = estádio do clube (é o nome do nível máximo). r = arena retangular (senão, estádio oval)
+function club(n, s, a, b, g, price, big, st, r) { return { k: "club", n, s, a, b, g, price, big: big ? 1 : 0, st, shape: r ? "r" : "o" }; }
+// Litoral: 4 clubes do litoral. Não constroem; o ingresso sobe com quantos deles o dono tem. Quem tiver os 4 vence.
+function lit(n, s, a, b, city, st) { return { k: "lit", n, s, a, b, city, st, price: 200 }; }
+const BOARD = [
+  { k: "go", n: "Largada", s: "Cota de TV" },
+  club("Atlético-GO", "ACG", "#c8102e", "#151515", 0, 60, 0, "Antônio Accioly"),
+  { k: "mkt", n: "Mercado da Bola" },
+  club("Goiás", "GOI", "#00703c", "#ffffff", 0, 70, 0, "Serrinha"),
+  { k: "tax", n: "Fair Play Financeiro", amt: 200 },
+  lit("Santos", "SAN", "#ffffff", "#151515", "Santos", "Vila Belmiro"),
+  club("Náutico", "NAU", "#e30613", "#ffffff", 1, 100, 0, "Aflitos"),
+  { k: "var", n: "VAR" },
+  club("Bahia", "BAH", "#0055a4", "#e30613", 1, 110, 0, "Arena Fonte Nova"),
+  club("Fortaleza", "FOR", "#0b3d91", "#e30613", 1, 120, 0, "Castelão"),
+  { k: "jail", n: "STJD", s: "Só visitando" },
+  club("Operário-PR", "OPE", "#151515", "#ffffff", 2, 130, 0, "Germano Krüger"),
+  { k: "util", n: "Patrocínio Master", s: "PAT", price: 150 },
+  club("Coritiba", "CFC", "#00543a", "#ffffff", 2, 140, 0, "Couto Pereira"),
+  club("Athletico-PR", "CAP", "#c8102e", "#151515", 2, 160, 0, "Arena da Baixada", 1),
+  lit("Sport", "SPT", "#d71920", "#151515", "Recife", "Ilha do Retiro"),
+  club("Juventude", "JUV", "#00873e", "#ffffff", 3, 170, 0, "Alfredo Jaconi"),
+  { k: "mkt", n: "Mercado da Bola" },
+  club("Grêmio", "GRE", "#0d80bf", "#151515", 3, 200, 1, "Arena do Grêmio", 1),
+  club("Internacional", "INT", "#e30613", "#ffffff", 3, 210, 1, "Beira-Rio"),
+  { k: "park", n: "Concentração", s: "Descanso" },
+  club("América-MG", "AME", "#00843d", "#151515", 4, 210, 0, "Independência", 1),
+  { k: "var", n: "VAR" },
+  club("Cruzeiro", "CRU", "#0033a0", "#ffffff", 4, 240, 1, "Mineirão"),
+  club("Atlético-MG", "CAM", "#151515", "#ffffff", 4, 260, 1, "Arena MRV", 1),
+  lit("Vitória", "VIT", "#d6001c", "#151515", "Salvador", "Barradão"),
+  club("Vasco", "VAS", "#151515", "#d6001c", 5, 260, 1, "São Januário"),
+  club("Botafogo", "BOT", "#151515", "#ffffff", 5, 280, 1, "Nilton Santos"),
+  { k: "util", n: "Material Esportivo", s: "MAT", price: 150 },
+  club("Fluminense", "FLU", "#8a1538", "#00613c", 5, 280, 1, "Maracanã"),
+  { k: "gojail", n: "Expulso!", s: "Vá para o STJD" },
+  club("Bragantino", "RBB", "#ffffff", "#d6001c", 6, 280, 0, "Nabi Abi Chedid"),
+  club("São Paulo", "SAO", "#e30613", "#151515", 6, 320, 1, "Morumbis"),
+  { k: "mkt", n: "Mercado da Bola" },
+  club("Corinthians", "COR", "#151515", "#ffffff", 6, 340, 1, "Neo Química Arena", 1),
+  lit("Ceará", "CEA", "#151515", "#ffffff", "Fortaleza", "Arena Castelão"),
+  { k: "var", n: "VAR" },
+  club("Palmeiras", "PAL", "#006437", "#ffffff", 7, 380, 1, "Allianz Parque", 1),
+  { k: "tax", n: "Multa da CBF", amt: 100 },
+  club("Flamengo", "FLA", "#c8102e", "#151515", 7, 420, 1, "Maracanã")
+];
+// níveis do estádio: compra no 1; só sobe caindo de novo na própria casa; no 4 ninguém recompra
+// simulação de cada estádio de verdade (nível máximo), feita a partir de pesquisa sobre cada um.
+// bowl = estádio em anel (oval). Campos: open (graus abertos num dos gols), tiers (anéis), roof: membrane | petal | opaque | partial | none,
+//   seats (cores das cadeiras), mosaic (cadeiras misturadas), ext (cor por fora), pillars: y | plain, ramps, glass, lake, gapBuilding
+// box = estádio de arquibancadas retas, cada lado com a sua: sides.t/b/l/r = { d: tamanho 0-4, roof: coberta?, curve: em curva, c: cores }
+//   corners (cantos fechados), facade: { side, kind: colonial | glass | led | stripes | screen }, arches, retract (teto retrátil), placar, cross, towers
+const STADIUMS = {
+  "Maracanã": { type: "bowl", tiers: 1, roof: "membrane", seats: ["#f2c400", "#1f5bd8", "#ffffff"], mosaic: 1, ext: "#d9dde3", pillars: "plain", ramps: 1 },
+  "Mineirão": { type: "bowl", tiers: 2, roof: "membrane", seats: ["#cfd4dc", "#f2c400", "#ff8a1c", "#d6262b", "#7a3fb5"], sectors: 1, ext: "#c3c7cd", pillars: "y" },
+  "Morumbis": { type: "bowl", tiers: 2, roof: "none", seats: ["#b9bcc2", "#d6262b", "#151515", "#ffffff"], sectors: 1, ext: "#b8bbc0", pillars: "plain", towers: 1 },
+  "Beira-Rio": { type: "bowl", tiers: 1, roof: "petal", seats: ["#d6262b"], ext: "#eceff3" },
+  "Castelão": { type: "bowl", tiers: 2, roof: "opaque", seats: ["#e3e6ea", "#9aa6b8"], mosaic: 1, ext: "#9fd0ea", glass: 1 },
+  "Arena Castelão": { type: "bowl", tiers: 2, roof: "opaque", seats: ["#e3e6ea", "#9aa6b8"], mosaic: 1, ext: "#9fd0ea", glass: 1 },
+  "Arena Fonte Nova": { type: "bowl", tiers: 2, open: 70, roof: "membrane", seats: ["#2e8b57", "#5cbf7a", "#1d6b43", "#8fd19e"], mosaic: 1, ext: "#e9edf1", lake: 1 },
+  "Couto Pereira": { type: "bowl", tiers: 1, roof: "partial", seats: ["#00543a", "#ffffff"], mosaic: 1, mosaicN: 70, ext: "#cfd3d9", towers: 1, small: 1 },
+  "Barradão": { type: "bowl", tiers: 1, open: 60, roof: "none", seats: ["#b9bcc2", "#d6001c", "#151515"], sectors: 1, ext: "#c2c5ca", gapBuilding: 1, towers: 1, small: 1 },
+  "São Januário": { type: "box", ext: "#ece6d6", corners: 0, towers: 1, placar: "r", cross: 1, seats: ["#bdbdbd", "#151515", "#ffffff"],
+    sides: { b: { d: 2, roof: 1 }, t: { d: 3 }, l: { d: 3, curve: 1 }, r: { d: 0 } }, facade: { side: "b", kind: "colonial" } },
+  "Allianz Parque": { type: "box", ext: "#2b2f35", corners: 1, seats: ["#0b7a3e", "#0f5f32", "#e9ecef"],
+    sides: { b: { d: 4, roof: 1 }, t: { d: 4, roof: 1 }, l: { d: 3, roof: 1 }, r: { d: 3, roof: 1 } }, facade: { side: "b", kind: "led" } },
+  "Neo Química Arena": { type: "box", ext: "#e6e9ee", corners: 0, seats: ["#2a2a2a", "#e5e5e5"],
+    sides: { b: { d: 4, roof: 1 }, t: { d: 4, roof: 1 }, l: { d: 2 }, r: { d: 2 } }, facade: { side: "b", kind: "screen" }, facade2: { side: "t", kind: "glass" } },
+  "Arena MRV": { type: "box", ext: "#f2f2f2", corners: 1, seats: ["#151515", "#ffffff"], mosaic: 1,
+    sides: { b: { d: 4, roof: 1 }, t: { d: 4, roof: 1 }, l: { d: 4, roof: 1 }, r: { d: 4, roof: 1 } }, facade: { side: "b", kind: "stripes" } },
+  "Arena do Grêmio": { type: "box", ext: "#0d80bf", corners: 1, seats: ["#0d80bf", "#151515", "#ffffff"], mosaic: 1,
+    sides: { b: { d: 4, roof: 1 }, t: { d: 4, roof: 1 }, l: { d: 3, roof: 1 }, r: { d: 3, roof: 1 } }, facade: { side: "b", kind: "led" } },
+  "Arena da Baixada": { type: "box", ext: "#4a1518", corners: 1, retract: 1, seats: ["#c8102e", "#151515"],
+    sides: { b: { d: 4, roof: 1 }, t: { d: 4, roof: 1 }, l: { d: 3, roof: 1 }, r: { d: 3, roof: 1 } } },
+  "Nilton Santos": { type: "box", ext: "#d6dbe3", corners: 0, arches: 1, seats: ["#151515", "#ffffff", "#9aa3b0"], mosaic: 1,
+    sides: { b: { d: 3, roof: 1 }, t: { d: 3, roof: 1 }, l: { d: 3, roof: 1 }, r: { d: 3, roof: 1 } } },
+  "Independência": { type: "box", ext: "#d9dde4", corners: 1, seats: ["#00843d", "#151515", "#cfd4dc"], mosaic: 1, small: 1,
+    sides: { b: { d: 3, roof: 1 }, t: { d: 3, roof: 1 }, l: { d: 2 }, r: { d: 2 } } },
+  "Vila Belmiro": { type: "box", ext: "#f4f4f4", corners: 0, towers: 1, small: 1, seats: ["#ffffff", "#151515", "#cfcfcf"],
+    sides: { b: { d: 2, roof: 1 }, t: { d: 2 }, l: { d: 2 }, r: { d: 2 } } },
+  "Ilha do Retiro": { type: "box", ext: "#e2e2e2", corners: 0, towers: 1, placar: "r", small: 1, seats: ["#d71920", "#151515"],
+    sides: { b: { d: 2, roof: 1 }, t: { d: 3 }, l: { d: 2, curve: 1 }, r: { d: 1 } } },
+  "Aflitos": { type: "box", ext: "#e9e9e9", corners: 0, towers: 1, small: 1, seats: ["#e30613", "#ffffff"],
+    sides: { b: { d: 2, roof: 1 }, t: { d: 2 }, l: { d: 2 }, r: { d: 1 } } },
+  "Serrinha": { type: "box", ext: "#e2e6ea", corners: 0, towers: 1, small: 1, seats: ["#00703c", "#ffffff"],
+    sides: { b: { d: 2, roof: 1 }, t: { d: 2 }, l: { d: 1 }, r: { d: 1 } } },
+  "Antônio Accioly": { type: "box", ext: "#d8d8d8", corners: 0, towers: 1, small: 1, seats: ["#c8102e", "#151515"],
+    sides: { b: { d: 2, roof: 1 }, t: { d: 2 }, l: { d: 1 }, r: { d: 0 } } },
+  "Germano Krüger": { type: "box", ext: "#d4d7dc", corners: 0, towers: 1, small: 1, seats: ["#151515", "#ffffff"],
+    sides: { b: { d: 2, roof: 1 }, t: { d: 2 }, l: { d: 1 }, r: { d: 1 } } },
+  "Alfredo Jaconi": { type: "box", ext: "#d9dde2", corners: 0, towers: 1, small: 1, seats: ["#00873e", "#ffffff"],
+    sides: { b: { d: 2, roof: 1 }, t: { d: 2 }, l: { d: 2 }, r: { d: 1 } } },
+  "Nabi Abi Chedid": { type: "box", ext: "#e6e6e6", corners: 0, towers: 1, small: 1, seats: ["#ffffff", "#d6001c"],
+    sides: { b: { d: 2, roof: 1 }, t: { d: 2 }, l: { d: 1 }, r: { d: 1 } } }
+};
+// escudos: mesmo esquema do Prancheta FC (imagem do Transfermarkt pelo ID do clube)
+const TM = {"ACG": 15172, "GOI": 3197, "SAN": 221, "NAU": 2646, "BAH": 10010, "FOR": 10870, "OPE": 27214, "CFC": 776, "CAP": 679, "SPT": 8718, "JUV": 10492, "GRE": 210, "INT": 6600, "AME": 2863, "CRU": 609, "CAM": 330, "VIT": 2125, "VAS": 978, "BOT": 537, "FLU": 2462, "RBB": 8793, "SAO": 585, "COR": 199, "CEA": 2029, "PAL": 1023, "FLA": 614};
+const LEVELS = ["", "Campinho", "Estádio de Bairro", "Estádio", "Arena Monumental"];
+const RENT_MULT = [0, 0.15, 0.45, 1, 2];      // ingresso = preço × isso (×1,25 clube grande, ×2 estado completo)
+const UP_MULT = [0, 0, 0.6, 0.9, 1.2];        // custo para subir para o nível (× preço)
+const TAKEOVER = 1.5;                         // recompra = 1,5 × tudo o que foi investido na casa
+const LAP_BONUS = 200;                        // bônus por volta completa
+const LIT_RENT = [25, 50, 100, 200];
+
+/* cartas: f = efeito (o motor sabe ler)
+   mv: avança até a casa | back: volta n casas | jail: vai pro STJD | free: efeito suspensivo
+   in/out: recebe/paga do banco | each: recebe de cada (negativo = paga a cada) | rep: reforma (por estrutura, por arena)
+   nlit / nutil: avança até o Litoral / Patrocínio mais próximo | pen: disputa de pênaltis */
+const VAR_CARDS = [
+  { t: "Contra-ataque fulminante!", d: "Avance até a Largada e receba o bônus da volta.", f: { mv: 0 } },
+  { t: "Jogo na Vila", d: "Avance até o Santos. Se passar pela Largada, receba o bônus da volta.", f: { mv: 5 } },
+  { t: "Jogo na praia", d: "Avance até o clube do Litoral mais próximo. Se tiver dono, pague o dobro do ingresso.", f: { nlit: 1 } },
+  { t: "Ação de marketing", d: "Avance até o patrocínio mais próximo. Se tiver dono, pague 10× o valor dos dados.", f: { nutil: 1 } },
+  { t: "Gol anulado pelo VAR", d: "Volte 3 casas.", f: { back: 3 } },
+  { t: "Cartão vermelho direto!", d: "Vá direto para o STJD, sem passar pela Largada.", f: { jail: 1 } },
+  { t: "Efeito suspensivo", d: "Guarde esta carta: ela tira você do STJD de graça.", f: { free: 1 } },
+  { t: "Pênalti a favor!", d: "Receba R$ 150.", f: { in: 150 } },
+  { t: "Melhor em campo", d: "Receba R$ 50 de prêmio.", f: { in: 50 } },
+  { t: "Reforma dos estádios", d: "Pague R$ 30 por nível de estádio acima do Campinho e R$ 100 por Arena Monumental.", f: { rep: [30, 100] } },
+  { t: "Atraso pra entrar em campo", d: "Multa de R$ 15.", f: { out: 15 } },
+  { t: "Eleito capitão do time", d: "Pague R$ 50 a cada jogador.", f: { each: -50 } },
+  { t: "Disputa de pênaltis!", d: "Escolha um adversário. Quem vencer leva R$ 150 do outro.", f: { pen: 150 } },
+  { t: "Final no Allianz", d: "Avance até o Palmeiras.", f: { mv: 37 } },
+  { t: "Clássico no Beira-Rio", d: "Avance até o Internacional. Se passar pela Largada, receba o bônus da volta.", f: { mv: 19 } },
+  { t: "Disputa de pênaltis!", d: "Escolha um adversário. Quem vencer leva R$ 150 do outro.", f: { pen: 150 } }
+];
+const MKT_CARDS = [
+  { t: "Bicho pela vitória", d: "Avance até a Largada e receba o bônus da volta.", f: { mv: 0 } },
+  { t: "Erro na folha a seu favor", d: "Receba R$ 200.", f: { in: 200 } },
+  { t: "Departamento médico", d: "Pague R$ 50.", f: { out: 50 } },
+  { t: "Venda de camisas", d: "Receba R$ 50.", f: { in: 50 } },
+  { t: "Efeito suspensivo", d: "Guarde esta carta: ela tira você do STJD de graça.", f: { free: 1 } },
+  { t: "Briga no vestiário", d: "Vá direto para o STJD, sem passar pela Largada.", f: { jail: 1 } },
+  { t: "Bilheteria do clássico", d: "Receba R$ 50 de cada jogador.", f: { each: 50 } },
+  { t: "Meta batida", d: "Receba R$ 100 de bônus.", f: { in: 100 } },
+  { t: "Restituição de imposto", d: "Receba R$ 20.", f: { in: 20 } },
+  { t: "Aniversário no vestiário", d: "Receba R$ 10 de cada jogador.", f: { each: 10 } },
+  { t: "Seguro dos jogadores", d: "Receba R$ 100.", f: { in: 100 } },
+  { t: "Lesão grave no elenco", d: "Pague R$ 100 de tratamento.", f: { out: 100 } },
+  { t: "Escolinha de futebol", d: "Pague R$ 50 de mensalidade.", f: { out: 50 } },
+  { t: "Consultoria de scout", d: "Receba R$ 25.", f: { in: 25 } },
+  { t: "Vistoria dos bombeiros", d: "Pague R$ 40 por nível de estádio acima do Campinho e R$ 120 por Arena Monumental.", f: { rep: [40, 120] } },
+  { t: "Prêmio da Copa do Brasil", d: "Receba R$ 100.", f: { in: 100 } }
+];
+
+if (false) module.exports = { GROUPS, BOARD, LEVELS, LIT_RENT, RENT_MULT, UP_MULT, TAKEOVER, LAP_BONUS, VAR_CARDS, MKT_CARDS };
+
+/* ===== Brasileirão Imobiliário: regras do jogo =====
+   Roda no servidor da sala (Cloudflare) e nos testes. O estado S fica só no servidor;
+   cada jogador recebe view(S, pid). Precisa de dados.js carregado antes. */
+
+const COLORS = ["#f7c948", "#3fa9f5", "#ff4d61", "#19c37d", "#a98bff", "#ff8a3d", "#2fe0c0", "#ff9ecb"];
+const MAX_PLAYERS = 8;
+const DEF = { cash: 1500, inst: 1, mins: 60, crit: "dinheiro", tTurn: 60, bicho: 1, leilao: 1 };
+const JAIL = 10, JAIL_FEE = 50;
+const STEP_MS = 230, CARD_MS = 3200, PEN_SHOW = 2300, OFF_MS = 3500;
+const LITS = [5, 15, 25, 35], UTILS = [12, 28];
+
+function rnd(n) { return Math.floor(Math.random() * n); }
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function cleanTxt(s, n) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, n); }
+function money(n) { return "R$ " + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+function buyable(i) { const k = BOARD[i].k; return k === "club" || k === "lit" || k === "util"; }
+function priceOf(i) { return BOARD[i].price; }
+function groupIdx(g) { return BOARD.map((b, i) => b.k === "club" && b.g === g ? i : -1).filter(i => i >= 0); }
+
+function newGame(code, pid, name) {
+  const S = { code, owner: pid, hostPid: pid, phase: "lobby", settings: Object.assign({}, DEF), players: [], own: {}, turn: null, order: [], pot: 0, decks: { var: [], mkt: [] }, trades: [], chat: [], log: [], on: {}, rev: 0, seqs: {}, uid: code + ":" + Date.now(), tid: 0, fx: null };
+  addPlayer(S, pid, name);
+  return S;
+}
+function addPlayer(S, pid, name) {
+  if (S.players.some(p => p.pid === pid) || S.players.length >= MAX_PLAYERS) return false;
+  const used = new Set(S.players.map(p => p.color));
+  const color = COLORS.find(c => !used.has(c)) || COLORS[S.players.length % COLORS.length];
+  S.players.push({ pid, name: cleanTxt(name, 16) || "Jogador", color, av: "", money: 0, pos: 0, jail: false, jt: 0, free: 0, out: false, debtTo: null });
+  return true;
+}
+function P(S, pid) { return S.players.find(p => p.pid === pid); }
+function isOn(S, pid) { return !S.on || S.on[pid] !== 0; }
+function alive(S) { return S.players.filter(p => !p.out); }
+function addLog(S, txt, k, t) { S.log.push({ txt, k: k || "", t: t || 0 }); if (S.log.length > 80) S.log.splice(0, S.log.length - 80); }
+function nm(S, pid) { const p = P(S, pid); return p ? p.name : "?"; }
+function fx(S, o, t) { S.fxN = (S.fxN || 0) + 1; S.fxl = (S.fxl || []).concat([Object.assign({ id: S.fxN, t }, o)]).slice(-10); } // eventos para as animações dos clientes
+
+/* ---------- posse e valores ---------- */
+function ownerOf(S, i) { const o = S.own[i]; return o ? o.pid : null; }
+function ownsGroup(S, pid, g) { return groupIdx(g).every(i => ownerOf(S, i) === pid); }
+function groupClean(S, g) { return groupIdx(g).every(i => !S.own[i] || !S.own[i].lvl); }
+function countKind(S, pid, list) { return list.filter(i => ownerOf(S, i) === pid).length; }
+function propsOf(S, pid) { return Object.keys(S.own).map(Number).filter(i => S.own[i].pid === pid).sort((a, b) => a - b); }
+function r5(x) { return Math.round(x / 5) * 5; }
+function patrimonio(S, p) { return p.money + propsOf(S, p.pid).reduce((s, i) => s + (S.own[i].inv || priceOf(i)), 0); }
+function clubRent(b, lvl, full) { return r5(b.price * RENT_MULT[lvl] * (b.big ? 1.25 : 1) * (full ? 2 : 1)); }
+function rentOf(S, i, diceSum, opt) {
+  const b = BOARD[i], o = S.own[i]; opt = opt || {};
+  if (!o) return 0;
+  if (b.k === "club") return clubRent(b, o.lvl || 1, ownsGroup(S, o.pid, b.g));
+  if (b.k === "lit") return LIT_RENT[countKind(S, o.pid, LITS) - 1] * (opt.x2 ? 2 : 1);
+  if (b.k === "util") return diceSum * (opt.u10 || countKind(S, o.pid, UTILS) === 2 ? 10 : 4);
+  return 0;
+}
+function maxLvl(i) { return BOARD[i].k === "club" ? 4 : 1; }
+function upCost(i, lvl) { return r5(priceOf(i) * UP_MULT[lvl]); }           // custo para chegar no nível lvl
+function takeCost(S, i) { return r5((S.own[i].inv || priceOf(i)) * TAKEOVER); }
+function canTake(S, i) { const o = S.own[i]; return !!o && (o.lvl || 1) < 4; }
+function sellVal(S, i) { return Math.floor((S.own[i].inv || priceOf(i)) / 2); }
+function giveProp(S, i, pid, t) { // muda o dono e avisa se completou um estado
+  const b = BOARD[i]; S.own[i].pid = pid;
+  if (b.k === "club" && ownsGroup(S, pid, b.g)) { fx(S, { k: "state", pid, g: b.g }, t); addLog(S, `${nm(S, pid)} completou ${GROUPS[b.g].name}! Ingresso em dobro em todos os clubes do estado`, "state", t); }
+}
+
+/* ---------- dinheiro ---------- */
+function pay(S, from, toPid, amt, t) { // from: jogador; toPid: pid, "bank" ou "pot"
+  if (amt <= 0) return;
+  from.money -= amt;
+  if (toPid === "pot") S.pot += amt;
+  else if (toPid && toPid !== "bank") { const to = P(S, toPid); if (to) to.money += amt; }
+  if (from.money < 0) from.debtTo = toPid === "pot" ? "bank" : toPid;
+}
+function gain(S, p, amt, t) { p.money += amt; if (p.money >= 0) p.debtTo = null; }
+function taxTo(S) { return S.settings.bicho ? "pot" : "bank"; }
+
+/* ---------- vitória ---------- */
+function sideSquares(s) { const r = []; for (let i = s * 10 + 1; i < s * 10 + 10; i++) if (buyable(i)) r.push(i); return r; }
+function instantWin(S, pid) {
+  if (countKind(S, pid, LITS) === 4) return "Fechou os 4 clubes do Litoral";
+  for (let s = 0; s < 4; s++) if (sideSquares(s).every(i => ownerOf(S, i) === pid)) return "Fechou uma linha inteira do tabuleiro";
+  const full = GROUPS.filter(g => ownsGroup(S, pid, g.id)).length;
+  if (full >= 3) return "Fechou 3 estados";
+  return null;
+}
+function ranking(S) {
+  const key = p => S.settings.crit === "patrimonio" ? patrimonio(S, p) : p.money;
+  return S.players.slice().sort((a, b) => (a.out - b.out) || (b.out ? (b.outT || 0) - (a.outT || 0) : key(b) - key(a))).map(p => ({ pid: p.pid, money: p.money, pat: patrimonio(S, p), out: p.out }));
+}
+function finish(S, pid, reason, t) {
+  S.phase = "final"; S.win = { pid, reason, rank: ranking(S), t };
+  if (pid) { S.win.rank = [S.win.rank.find(r => r.pid === pid)].concat(S.win.rank.filter(r => r.pid !== pid)); }
+  S.turn = null; S.trades = []; addLog(S, (pid ? nm(S, pid) + " venceu! " : "") + reason, "win", t);
+}
+function checkWin(S, t) {
+  if (S.phase !== "game") return false;
+  const live = alive(S);
+  if (live.length === 1) { finish(S, live[0].pid, "Último que sobrou: todos os outros faliram", t); return true; }
+  if (!S.settings.inst) return false;
+  for (const p of live) { const r = instantWin(S, p.pid); if (r) { finish(S, p.pid, r, t); return true; } }
+  return false;
+}
+function timeUp(S, t) {
+  const r = ranking(S).filter(x => !x.out);
+  finish(S, r[0].pid, "Acabou o tempo: " + (S.settings.crit === "patrimonio" ? "maior patrimônio" : "mais dinheiro em caixa"), t);
+}
+
+/* ---------- turnos ---------- */
+function dlFor(S, t, sec) { const s = sec != null ? sec : S.settings.tTurn; return s ? t + s * 1000 : 0; }
+function cur(S) { return S.turn && P(S, S.turn.pid); }
+function startTurn(S, pid, t) {
+  S.turn = { pid, step: "roll", dice: S.turn ? S.turn.dice : null, dbl: 0, rolled: false, dl: dlFor(S, t), n: (S.turn ? S.turn.n : 0) + 1 };
+}
+function nextTurn(S, t) {
+  if (S.settings.mins && t >= S.endAt) { timeUp(S, t); return; }
+  const ids = S.order.filter(pid => !P(S, pid).out); if (!ids.length) return;
+  const i = S.order.indexOf(S.turn ? S.turn.pid : null);
+  let nx = null; for (let k = 1; k <= S.order.length; k++) { const c = S.order[(i + k) % S.order.length]; if (!P(S, c).out) { nx = c; break; } }
+  startTurn(S, nx, t);
+}
+function setStep(S, step, t, dl) { S.turn.step = step; S.turn.dl = dl === undefined ? dlFor(S, t) : dl; }
+function moveBy(S, p, n, t, opt) {
+  opt = opt || {};
+  const from = p.pos, to = ((from + n) % 40 + 40) % 40;
+  if (n > 0 && to < from || (n === 40)) { p.money += LAP_BONUS; p.laps = (p.laps || 0) + 1; p.debtTo = p.money >= 0 ? null : p.debtTo; fx(S, { k: "lap", pid: p.pid, n: p.laps }, t); addLog(S, `${nm(S, p.pid)} completou a ${p.laps}ª volta: +${money(LAP_BONUS)} de bônus`, "go", t); }
+  p.pos = to;
+  S.turn.mv = { from, n, t }; S.turn.x2 = !!opt.x2; S.turn.u10 = !!opt.u10;
+  setStep(S, "moving", t, t + 350 + Math.abs(n) * STEP_MS);
+}
+function sendJail(S, p, t, why) {
+  const from = p.pos; p.pos = JAIL; p.jail = true; p.jt = 0; S.turn.dbl = 0;
+  S.turn.mv = { from, n: 0, t, jump: 1 };
+  addLog(S, nm(S, p.pid) + " foi suspenso pelo STJD" + (why ? " (" + why + ")" : ""), "jail", t);
+  setStep(S, "end", t);
+}
+function draw(S, kind) {
+  const deck = S.decks[kind], src = kind === "var" ? VAR_CARDS : MKT_CARDS;
+  if (!deck.length) S.decks[kind] = shuffle(src.map((c, i) => i));
+  return S.decks[kind].shift();
+}
+function land(S, t) {
+  const p = cur(S), i = p.pos, b = BOARD[i];
+  if (buyable(i)) {
+    const o = S.own[i];
+    if (!o) { setStep(S, "buy", t); return; }
+    if (o.pid !== p.pid) {
+      const r = rentOf(S, i, S.turn.dice ? S.turn.dice[0] + S.turn.dice[1] : 7, S.turn);
+      pay(S, p, o.pid, r, t); fx(S, { k: "rent", pid: p.pid, to: o.pid, amt: r, i }, t);
+      addLog(S, `${p.name} pagou ${money(r)} de ${b.k === "util" ? "patrocínio" : "ingresso"} para ${nm(S, o.pid)} (${b.n})`, "rent", t);
+      if (canTake(S, i) && p.money >= takeCost(S, i)) { setStep(S, "takeover", t); return; }
+      return afterLand(S, t);
+    }
+    if (o.lvl < maxLvl(i) && p.money >= upCost(i, o.lvl + 1)) { setStep(S, "upgrade", t); return; }
+    return afterLand(S, t);
+  }
+  if (b.k === "tax") { pay(S, p, taxTo(S), b.amt, t); addLog(S, `${p.name} pagou ${money(b.amt)} de ${b.n}`, "tax", t); return afterLand(S, t); }
+  if (b.k === "var" || b.k === "mkt") { S.turn.card = { kind: b.k, id: draw(S, b.k), t }; setStep(S, "card", t, t + CARD_MS); return; }
+  if (b.k === "gojail") { sendJail(S, p, t, "expulso"); return; }
+  if (b.k === "park" && S.settings.bicho && S.pot > 0) { const v = S.pot; S.pot = 0; gain(S, p, v, t); addLog(S, `${p.name} ganhou o bicho acumulado: ${money(v)}`, "gain", t); }
+  return afterLand(S, t);
+}
+function afterLand(S, t) {
+  const p = cur(S); if (!p || S.phase !== "game") return;
+  if (checkWin(S, t)) return;
+  if (!p.jail && S.turn.dbl > 0 && S.turn.dbl < 3 && S.turn.lastDbl) { setStep(S, "roll", t); S.turn.again = 1; return; }
+  setStep(S, "end", t);
+}
+function roll(S, p, t) {
+  const d = [1 + rnd(6), 1 + rnd(6)], dbl = d[0] === d[1];
+  S.turn.dice = d; S.turn.rollT = t; S.turn.rolled = true; S.turn.lastDbl = dbl; S.turn.again = 0; S.turn.card = null;
+  if (p.jail) {
+    p.jt++;
+    if (dbl) { p.jail = false; p.jt = 0; S.turn.lastDbl = false; addLog(S, `${p.name} tirou dupla (${d[0]}+${d[1]}) e saiu do STJD`, "jail", t); moveBy(S, p, d[0] + d[1], t); return; }
+    if (p.jt >= 3) { pay(S, p, "bank", JAIL_FEE, t); p.jail = false; p.jt = 0; addLog(S, `${p.name} cumpriu a suspensão e pagou ${money(JAIL_FEE)}`, "jail", t); moveBy(S, p, d[0] + d[1], t); return; }
+    addLog(S, `${p.name} não tirou dupla (${d[0]}+${d[1]}) e segue suspenso`, "jail", t); setStep(S, "end", t); return;
+  }
+  if (dbl) { S.turn.dbl++; if (S.turn.dbl >= 3) { sendJail(S, p, t, "3 duplas seguidas"); return; } }
+  addLog(S, `${p.name} tirou ${d[0]} + ${d[1]}${dbl ? " (dupla!)" : ""}`, "dice", t);
+  moveBy(S, p, d[0] + d[1], t);
+}
+
+/* ---------- cartas ---------- */
+function applyCard(S, t) {
+  const p = cur(S), c = S.turn.card, card = (c.kind === "var" ? VAR_CARDS : MKT_CARDS)[c.id], f = card.f;
+  c.done = 1;
+  addLog(S, `${p.name} · ${c.kind === "var" ? "VAR" : "Mercado da Bola"}: ${card.t}`, "card", t);
+  if (f.mv != null) { const n = (f.mv - p.pos + 40) % 40; if (n === 0) return land(S, t); return moveBy(S, p, n, t); }
+  if (f.nlit) { const tgt = LITS.find(i => i > p.pos) != null ? LITS.find(i => i > p.pos) : LITS[0]; return moveBy(S, p, (tgt - p.pos + 40) % 40, t, { x2: 1 }); }
+  if (f.nutil) { const tgt = UTILS.find(i => i > p.pos) != null ? UTILS.find(i => i > p.pos) : UTILS[0]; return moveBy(S, p, (tgt - p.pos + 40) % 40, t, { u10: 1 }); }
+  if (f.back) return moveBy(S, p, -f.back, t);
+  if (f.jail) return sendJail(S, p, t);
+  if (f.free) { p.free++; return afterLand(S, t); }
+  if (f.in) { gain(S, p, f.in, t); return afterLand(S, t); }
+  if (f.out) { pay(S, p, taxTo(S), f.out, t); return afterLand(S, t); }
+  if (f.each) {
+    alive(S).forEach(o => { if (o.pid === p.pid) return; if (f.each > 0) pay(S, o, p.pid, f.each, t); else pay(S, p, o.pid, -f.each, t); });
+    return afterLand(S, t);
+  }
+  if (f.rep) {
+    let h = 0, a = 0; propsOf(S, p.pid).forEach(i => { if (BOARD[i].k !== "club") return; const l = S.own[i].lvl || 1; if (l === 4) a++; else h += l - 1; });
+    const v = h * f.rep[0] + a * f.rep[1]; if (v) pay(S, p, taxTo(S), v, t);
+    addLog(S, `${p.name} pagou ${money(v)} de reforma`, "tax", t);
+    return afterLand(S, t);
+  }
+  if (f.pen) {
+    const opp = alive(S).filter(o => o.pid !== p.pid);
+    if (!opp.length) return afterLand(S, t);
+    S.turn.pen = { prize: f.pen, a: p.pid, b: null };
+    setStep(S, "pickpen", t, t + 25000); return;
+  }
+  return afterLand(S, t);
+}
+
+/* ---------- disputa de pênaltis ---------- */
+function penStart(S, b, t) {
+  const pen = S.turn.pen; pen.b = b; pen.kicks = []; pen.ch = {}; pen.showT = 0;
+  addLog(S, `Disputa de pênaltis: ${nm(S, pen.a)} × ${nm(S, b)}`, "pen", t);
+  penNext(S, t); setStep(S, "pen", t, 0);
+}
+function penKicker(pen) { const n = pen.kicks.length; return n % 2 === 0 ? pen.a : pen.b; }
+function penScore(pen, pid) { return pen.kicks.filter(k => k.k === pid && k.g).length; }
+function penNext(S, t) { const pen = S.turn.pen; pen.kicker = penKicker(pen); pen.keeper = pen.kicker === pen.a ? pen.b : pen.a; pen.ch = {}; pen.dl = t + 14000; pen.showT = 0; }
+function penOver(pen) {
+  const n = pen.kicks.length, A = penScore(pen, pen.a), B = penScore(pen, pen.b);
+  const ka = Math.ceil(n / 2), kb = Math.floor(n / 2);
+  if (n <= 6) { const ra = 3 - ka, rb = 3 - kb; if (A + ra < B || B + rb < A) return true; if (n === 6) return A !== B; return false; }
+  if (n % 2 === 0) return A !== B || n >= 16;
+  return false;
+}
+function penResolve(S, t) {
+  const pen = S.turn.pen, k = pen.ch[pen.kicker], s = pen.ch[pen.keeper];
+  const kc = k != null ? k : rnd(3), sv = s != null ? s : rnd(3);
+  const goal = kc !== sv;
+  pen.kicks.push({ k: pen.kicker, kc, sv, g: goal }); pen.showT = t; pen.dl = 0;
+}
+function penFinish(S, t) {
+  const pen = S.turn.pen, A = penScore(pen, pen.a), B = penScore(pen, pen.b);
+  pen.done = 1;
+  if (A === B) addLog(S, `Pênaltis terminaram empatados (${A} × ${B}). Ninguém paga.`, "pen", t);
+  else {
+    const w = A > B ? pen.a : pen.b, l = w === pen.a ? pen.b : pen.a;
+    pay(S, P(S, l), w, pen.prize, t);
+    addLog(S, `${nm(S, w)} venceu nos pênaltis (${Math.max(A, B)} × ${Math.min(A, B)}) e levou ${money(pen.prize)} de ${nm(S, l)}`, "pen", t);
+  }
+  S.turn.penLast = { a: pen.a, b: pen.b, A, B, t };
+  S.turn.pen = null; afterLand(S, t);
+}
+
+/* ---------- leilão ---------- */
+function startAuction(S, t) {
+  const i = cur(S).pos;
+  S.turn.auc = { i, bid: 0, by: null, dl: t + 15000, t };
+  addLog(S, `Leilão do ${BOARD[i].n}!`, "auc", t);
+  setStep(S, "auction", t, 0);
+}
+function closeAuction(S, t) {
+  const a = S.turn.auc; S.turn.auc = null; S.turn.aucLast = { i: a.i, by: a.by, bid: a.bid, t };
+  if (a.by) { const p = P(S, a.by); pay(S, p, "bank", a.bid, t); S.own[a.i] = { pid: null, lvl: 1, inv: priceOf(a.i) }; fx(S, { k: "buy", i: a.i, pid: a.by, auc: 1 }, t); giveProp(S, a.i, a.by, t); addLog(S, `${p.name} arrematou o ${BOARD[a.i].n} por ${money(a.bid)}`, "buy", t); }
+  else addLog(S, `Ninguém deu lance no ${BOARD[a.i].n}`, "auc", t);
+  afterLand(S, t);
+}
+
+/* ---------- falência ---------- */
+function bankrupt(S, p, t) {
+  const to = p.debtTo && p.debtTo !== "bank" ? P(S, p.debtTo) : null;
+  propsOf(S, p.pid).forEach(i => {
+    const o = S.own[i];
+    if (to && !to.out) giveProp(S, i, to.pid, t);
+    else delete S.own[i];
+  });
+  p.out = true; p.outT = t; p.money = 0; p.free = 0; p.jail = false;
+  S.trades = S.trades.filter(x => x.from !== p.pid && x.to !== p.pid);
+  addLog(S, `${p.name} faliu${to ? " e entregou tudo para " + to.name : ""}`, "out", t);
+  if (checkWin(S, t)) return;
+  if (S.turn && S.turn.pid === p.pid) nextTurn(S, t);
+  else if (S.turn && S.turn.pen && (S.turn.pen.a === p.pid || S.turn.pen.b === p.pid)) { S.turn.pen = null; afterLand(S, t); }
+}
+function sellBank(S, p, i, t) { const v = sellVal(S, i); delete S.own[i]; p.money += v; if (p.money >= 0) p.debtTo = null; addLog(S, `${p.name} vendeu o ${BOARD[i].n} para o banco por ${money(v)}`, "sell", t); }
+function liquidate(S, p, t) { // tempo esgotado com dívida: vende as propriedades mais baratas sozinho
+  let guard = 0;
+  while (p.money < 0 && guard++ < 60) {
+    const L = propsOf(S, p.pid).sort((a, b) => sellVal(S, a) - sellVal(S, b)); if (!L.length) break;
+    sellBank(S, p, L.find(i => sellVal(S, i) >= -p.money) != null ? L.find(i => sellVal(S, i) >= -p.money) : L[L.length - 1], t);
+  }
+  if (p.money < 0) bankrupt(S, p, t);
+}
+
+/* ---------- negociações ---------- */
+function tradeOk(S, x) {
+  const A = P(S, x.from), B = P(S, x.to); if (!A || !B || A.out || B.out) return false;
+  if (x.give.some(i => ownerOf(S, i) !== A.pid) || x.get.some(i => ownerOf(S, i) !== B.pid)) return false;
+  if (x.gm > Math.max(0, A.money) || x.tm > Math.max(0, B.money)) return false;
+  return x.give.length + x.get.length + x.gm + x.tm > 0;
+}
+
+/* ---------- ações ---------- */
+function applyAction(S, a, pid, t) {
+  if (!a || typeof a !== "object") return false;
+  const p = P(S, pid);
+  if (a.t === "join") { if (S.phase !== "lobby") return false; return addPlayer(S, pid, a.name); }
+  if (a.t === "chat") { const txt = cleanTxt(a.txt, 200); if (!txt) return false; const n = p ? p.name : "Visitante"; S.chat.push({ n, c: p ? p.color : "#8d9bb4", txt, t }); if (S.chat.length > 60) S.chat.splice(0, S.chat.length - 60); return true; }
+  if (a.t === "avatar") { if (!p) return false; p.av = cleanTxt(a.av, 4); return true; }
+  if (!p) return false;
+  const host = pid === S.hostPid;
+
+  if (S.phase === "lobby") {
+    if (a.t === "leave") { S.players = S.players.filter(x => x.pid !== pid); return true; }
+    if (a.t === "rename") { const n = cleanTxt(a.name, 16); if (!n) return false; p.name = n; return true; }
+    if (a.t === "kick") { if (!host || a.pid === pid) return false; S.players = S.players.filter(x => x.pid !== a.pid); return true; }
+    if (a.t === "color") { if (!COLORS.includes(a.c) || S.players.some(x => x.color === a.c)) return false; p.color = a.c; return true; }
+    if (a.t === "set") {
+      if (!host) return false; const st = S.settings, v = a.v;
+      const opts = { cash: [1500, 2000, 2500], inst: [0, 1], mins: [0, 30, 45, 60, 90, 120], crit: ["dinheiro", "patrimonio"], tTurn: [0, 30, 60, 90], bicho: [0, 1], leilao: [0, 1] };
+      if (!opts[a.k]) return false; const val = typeof opts[a.k][0] === "number" ? +v : String(v);
+      if (!opts[a.k].includes(val)) return false;
+      if (a.k === "inst" && !val && !st.mins) st.mins = 60; // precisa de algum jeito de acabar
+      if (a.k === "mins" && !val && !st.inst) return false;
+      st[a.k] = val; return true;
+    }
+    if (a.t === "start") {
+      if (!host || S.players.length < 2) return false;
+      S.players.forEach(x => { x.money = S.settings.cash; x.pos = 0; x.laps = 0; x.jail = false; x.jt = 0; x.free = 0; x.out = false; x.debtTo = null; delete x.outT; });
+      S.order = shuffle(S.players.map(x => x.pid)); S.own = {}; S.pot = 0; S.trades = []; S.log = []; S.win = null; S.fxl = [];
+      S.decks = { var: shuffle(VAR_CARDS.map((c, i) => i)), mkt: shuffle(MKT_CARDS.map((c, i) => i)) };
+      S.phase = "game"; S.startT = t; S.endAt = S.settings.mins ? t + S.settings.mins * 60000 : 0; S.turn = null;
+      addLog(S, "Bola rolando! Ordem: " + S.order.map(x => nm(S, x)).join(", "), "start", t);
+      startTurn(S, S.order[0], t); S.turn.n = 1; return true;
+    }
+    return false;
+  }
+
+  if (S.phase === "final") {
+    if (a.t === "again" && host) { S.phase = "lobby"; S.turn = null; S.win = null; S.own = {}; S.log = []; S.trades = []; S.fxl = []; return true; }
+    return false;
+  }
+
+  /* ---- partida ---- */
+  if (p.out) return false;
+  const T = S.turn, mine = T && T.pid === pid;
+  // vender para o banco (para pagar dívidas) vale a qualquer hora
+  if (a.t === "sellbank") { const i = +a.i, o = S.own[i]; if (!o || o.pid !== pid) return false; sellBank(S, p, i, t); return true; }
+  if (a.t === "offer") {
+    const to = P(S, a.to); if (!to || to.out || to.pid === pid) return false;
+    const ints = l => Array.isArray(l) ? [...new Set(l.map(Number).filter(i => i >= 0 && i < 40))].slice(0, 28) : [];
+    const x = { id: ++S.tid, from: pid, to: to.pid, give: ints(a.give), get: ints(a.get), gm: Math.max(0, Math.floor(+a.gm || 0)), tm: Math.max(0, Math.floor(+a.tm || 0)), t };
+    if (!tradeOk(S, x)) return false;
+    S.trades = S.trades.filter(y => y.from !== pid); S.trades.push(x);
+    addLog(S, `${p.name} fez uma proposta para ${to.name}`, "trade", t); return true;
+  }
+  if (a.t === "tcan" || a.t === "trej" || a.t === "tacc") {
+    const x = S.trades.find(y => y.id === +a.id); if (!x) return false;
+    if (a.t === "tcan" && x.from !== pid) return false;
+    if ((a.t === "trej" || a.t === "tacc") && x.to !== pid) return false;
+    S.trades = S.trades.filter(y => y !== x);
+    if (a.t === "trej") { addLog(S, `${p.name} recusou a proposta de ${nm(S, x.from)}`, "trade", t); return true; }
+    if (a.t === "tcan") return true;
+    if (!tradeOk(S, x)) { addLog(S, "A proposta não vale mais (alguma coisa mudou)", "trade", t); return true; }
+    const A = P(S, x.from), B = P(S, x.to);
+    x.give.forEach(i => giveProp(S, i, B.pid, t)); x.get.forEach(i => giveProp(S, i, A.pid, t));
+    A.money += x.tm - x.gm; B.money += x.gm - x.tm;
+    [A, B].forEach(z => { if (z.money >= 0) z.debtTo = null; });
+    S.trades = S.trades.filter(y => tradeOk(S, y));
+    addLog(S, `Negócio fechado entre ${A.name} e ${B.name}!`, "trade", t);
+    checkWin(S, t);
+    return true;
+  }
+  if (a.t === "bankrupt") { if (p.money >= 0) return false; bankrupt(S, p, t); return true; }
+  if (a.t === "bid") {
+    if (!T || T.step !== "auction") return false; const A = T.auc;
+    const v = Math.floor(+a.v || 0); if (v <= A.bid || v > p.money || v < 1) return false;
+    A.bid = v; A.by = pid; A.dl = Math.max(A.dl, t + 6000); return true;
+  }
+  if (a.t === "pen") {
+    if (!T || T.step !== "pen" || !T.pen || T.pen.showT) return false; const pen = T.pen;
+    if (pid !== pen.kicker && pid !== pen.keeper) return false; const v = +a.v; if (![0, 1, 2].includes(v) || pen.ch[pid] != null) return false;
+    pen.ch[pid] = v; if (pen.ch[pen.kicker] != null && pen.ch[pen.keeper] != null) penResolve(S, t); return true;
+  }
+  if (!mine) return false;
+  if (a.t === "roll") { if (T.step !== "roll" || p.money < 0) return false; roll(S, p, t); return true; }
+  if (a.t === "jailpay") { if (T.step !== "roll" || !p.jail || p.money < JAIL_FEE) return false; pay(S, p, "bank", JAIL_FEE, t); p.jail = false; p.jt = 0; addLog(S, `${p.name} pagou a multa e saiu do STJD`, "jail", t); return true; }
+  if (a.t === "jailcard") { if (T.step !== "roll" || !p.jail || !p.free) return false; p.free--; p.jail = false; p.jt = 0; addLog(S, `${p.name} usou o efeito suspensivo e saiu do STJD`, "jail", t); return true; }
+  if (a.t === "buy") {
+    if (T.step !== "buy") return false; const i = p.pos; if (p.money < priceOf(i)) return false;
+    pay(S, p, "bank", priceOf(i), t); S.own[i] = { pid: null, lvl: 1, inv: priceOf(i) };
+    fx(S, { k: "buy", i, pid }, t); giveProp(S, i, pid, t); addLog(S, `${p.name} comprou o ${BOARD[i].n} por ${money(priceOf(i))}`, "buy", t);
+    afterLand(S, t); return true;
+  }
+  if (a.t === "takeover") {
+    if (T.step !== "takeover") return false; const i = p.pos, o = S.own[i]; if (!o || !canTake(S, i)) return false;
+    const c = takeCost(S, i); if (p.money < c) return false; const old = o.pid;
+    pay(S, p, old, c, t); fx(S, { k: "take", i, pid, from: old, amt: c }, t); giveProp(S, i, pid, t); addLog(S, `${p.name} RECOMPROU o ${BOARD[i].n} de ${nm(S, old)} por ${money(c)}!`, "take", t);
+    afterLand(S, t); return true;
+  }
+  if (a.t === "upgrade") {
+    if (T.step !== "upgrade") return false; const i = p.pos, o = S.own[i]; if (!o || o.pid !== pid || o.lvl >= maxLvl(i)) return false;
+    const c = upCost(i, o.lvl + 1); if (p.money < c) return false;
+    pay(S, p, "bank", c, t); o.lvl++; o.inv = (o.inv || priceOf(i)) + c;
+    fx(S, { k: "up", i, pid, lvl: o.lvl }, t); addLog(S, `${p.name} construiu ${o.lvl === 4 && BOARD[i].st ? "o " + BOARD[i].st : LEVELS[o.lvl]} no ${BOARD[i].n}${o.lvl === 4 ? " (agora ninguém recompra!)" : ""}`, "build", t);
+    afterLand(S, t); return true;
+  }
+  if (a.t === "skip") { if (T.step !== "takeover" && T.step !== "upgrade") return false; afterLand(S, t); return true; }
+  if (a.t === "pass") { if (T.step !== "buy") return false; if (S.settings.leilao && alive(S).length > 1) startAuction(S, t); else afterLand(S, t); return true; }
+  if (a.t === "penpick") {
+    if (T.step !== "pickpen") return false; const o = P(S, a.pid); if (!o || o.out || o.pid === pid) return false;
+    penStart(S, o.pid, t); return true;
+  }
+  if (a.t === "end") { if (T.step !== "end" || p.money < 0) return false; nextTurn(S, t); return true; }
+  return false;
+}
+
+/* ---------- relógio do servidor ---------- */
+function gameTick(S, t) {
+  if (S.phase !== "game" || !S.turn) return false;
+  const T = S.turn, p = cur(S); let ch = false;
+  S.trades = S.trades.filter(x => { if (t - x.t > 180000) { ch = true; return false; } return true; });
+  // jogador da vez caiu: decide rápido por ele
+  if (p && !isOn(S, p.pid) && ["roll", "buy", "end", "pickpen", "takeover", "upgrade"].includes(T.step) && (!T.dl || T.dl - t > OFF_MS)) { T.dl = t + OFF_MS; ch = true; }
+  if (S.settings.mins && t >= S.endAt && ["roll", "end"].includes(T.step)) { timeUp(S, t); return true; }
+  if (T.step === "moving" && t >= T.dl) { land(S, t); return true; }
+  if (T.step === "card" && t >= T.dl) { applyCard(S, t); return true; }
+  if (T.step === "auction") { if (t >= T.auc.dl) { closeAuction(S, t); return true; } return ch; }
+  if (T.step === "pen") {
+    const pen = T.pen;
+    if (pen.showT) { if (t - pen.showT >= PEN_SHOW) { if (penOver(pen)) penFinish(S, t); else penNext(S, t); return true; } return ch; }
+    [pen.kicker, pen.keeper].forEach(x => { if (!isOn(S, x) && pen.ch[x] == null && pen.dl - t > OFF_MS) { pen.dl = t + OFF_MS; ch = true; } });
+    if (t >= pen.dl) { penResolve(S, t); return true; }
+    return ch;
+  }
+  if (!T.dl || t < T.dl) return ch;
+  // tempo esgotado
+  if (p.money < 0 && ["roll", "end"].includes(T.step)) { liquidate(S, p, t); if (S.phase === "game" && S.turn === T) T.dl = dlFor(S, t); return true; }
+  if (T.step === "roll") { if (p.jail && p.free) { p.free--; p.jail = false; p.jt = 0; addLog(S, `${p.name} usou o efeito suspensivo`, "jail", t); } roll(S, p, t); return true; }
+  if (T.step === "buy") { applyAction(S, { t: "pass" }, p.pid, t); return true; }
+  if (T.step === "takeover" || T.step === "upgrade") { afterLand(S, t); return true; }
+  if (T.step === "pickpen") { const o = alive(S).filter(x => x.pid !== p.pid); penStart(S, o[rnd(o.length)].pid, t); return true; }
+  if (T.step === "end") { nextTurn(S, t); return true; }
+  return ch;
+}
+
+/* ---------- o que cada jogador recebe ---------- */
+function view(S, pid) {
+  const V = JSON.parse(JSON.stringify(S));
+  delete V.decks; delete V.seqs; V.seq = (S.seqs || {})[pid] || 0;
+  if (V.turn && V.turn.pen && !V.turn.pen.showT) { const ch = V.turn.pen.ch; V.turn.pen.chosen = Object.keys(ch); V.turn.pen.ch = ch[pid] != null ? { [pid]: ch[pid] } : {}; }
+  if (V.turn && V.turn.card) { const c = V.turn.card; c.card = (c.kind === "var" ? VAR_CARDS : MKT_CARDS)[c.id]; }
+  return V;
+}
+
+if (false) module.exports = { DEF, newGame, applyAction, gameTick, view, P, patrimonio, rentOf, instantWin, ranking, propsOf, ownsGroup, groupIdx, penOver, sideSquares, takeCost, upCost, clubRent };
+
+/* ===== Brasileirão Imobiliário: servidor das salas (Cloudflare Worker + Durable Object) =====
+   Cada sala é um "Room": o jogo roda AQUI (dados, cartas, leilões, pênaltis). Os jogadores mandam
+   ações e recebem pelo WebSocket o estado da partida (sem a ordem das cartas nem as escolhas secretas dos pênaltis).
+   O build.py junta este arquivo com dados.js + engine.js em server/worker.js. */
+
+const AWAY_GRACE = 12000, SILENT_MS = 45000;
+
+export class Room {
+  constructor(state, env) {
+    this.state = state; this.env = env; this.S = null;
+    this.socks = new Set(); this.last = {}; this.closedAt = {}; this.bye = {};
+    this.dirty = false; this.lastS = 0; this.lastSave = 0; this.saveDirty = false; this.loop = null; this.since = Date.now(); this.awayChk = 0;
+    state.blockConcurrencyWhile(async () => { try { const j = await state.storage.get("S"); if (j) this.S = JSON.parse(j); } catch (e) { } });
+  }
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (req.headers.get("Upgrade") !== "websocket") return new Response("Brasileirão Imobiliário: sala " + (this.S ? this.S.code : "vazia"), { headers: { "content-type": "text/plain; charset=utf-8" } });
+    const pair = new WebSocketPair(), [client, ws] = Object.values(pair);
+    ws.accept(); ws.pid = null; this.socks.add(ws);
+    ws.addEventListener("message", ev => { try { this.onMsg(ws, JSON.parse(ev.data)); } catch (e) { } });
+    const gone = () => { if (!this.socks.has(ws)) return; this.socks.delete(ws); if (ws.pid) this.closedAt[ws.pid] = Date.now(); this.awayChk = 0; };
+    ws.addEventListener("close", gone); ws.addEventListener("error", gone);
+    this.startLoop();
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  async alarm() { if (this.socks.size) { this.startLoop(); await this.save(); await this.state.storage.setAlarm(Date.now() + 30000); } else await this.save(true); }
+  send(ws, o) { try { ws.send(typeof o === "string" ? o : JSON.stringify(o)); } catch (e) { } }
+  online(pid, t) {
+    if (!pid) return false;
+    for (const ws of this.socks) if (ws.pid === pid && t - (this.last[pid] || 0) < SILENT_MS) return true;
+    if (this.bye[pid]) return false;
+    const c = this.closedAt[pid]; return !!c && t - c < AWAY_GRACE;
+  }
+  onMsg(ws, m) {
+    const t = Date.now(); if (!m || typeof m !== "object") return;
+    if (m.t === "hello") {
+      const pid = String(m.pid || "").slice(0, 40); if (!pid) return;
+      ws.pid = pid; this.last[pid] = t; delete this.bye[pid]; delete this.closedAt[pid];
+      if (m.create) {
+        if (this.S && this.S.players && this.S.players.length) { if (this.S.owner === pid) return this.welcome(ws); return this.send(ws, { t: "taken" }); }
+        this.S = newGame(String(m.code || "XXXX").slice(0, 4), pid, String(m.create.name || "Anfitrião").slice(0, 16));
+        this.commit(); this.save(true);
+      }
+      if (!this.S) return this.send(ws, { t: "nf" });
+      this.welcome(ws); this.awayChk = 0; return;
+    }
+    const pid = ws.pid; if (!pid || !this.S) return;
+    this.last[pid] = t;
+    if (m.t === "hb") return;
+    if (m.t === "bye") { this.bye[pid] = true; this.awayChk = 0; return; }
+    if (m.t === "in") this.intents(pid, Array.isArray(m.q) ? m.q : [m]);
+  }
+  welcome(ws) { ws.ok = true; this.sendTo(ws, Date.now()); }
+  sendTo(ws, t) { this.S.now = t; this.send(ws, { t: "S", S: view(this.S, ws.pid) }); }
+  sendAll(t) { this.dirty = false; this.lastS = t; this.socks.forEach(ws => { if (ws.ok) this.sendTo(ws, t); }); }
+  intents(pid, q) {
+    const S = this.S; S.seqs = S.seqs || {}; let changed = false;
+    q.slice().sort((x, y) => x.s - y.s).forEach(it => {
+      if (!it || typeof it.s !== "number" || it.s <= (S.seqs[pid] || 0)) return;
+      S.seqs[pid] = it.s;
+      const a = Object.assign({}, it.a || {});
+      let ok = false; try { ok = applyAction(S, a, pid, Date.now()); } catch (e) { ok = false; }
+      if (ok) changed = true;
+    });
+    this.commit(); if (!changed) this.saveDirty = true;
+  }
+  commit() { this.S.rev = (this.S.rev || 0) + 1; this.dirty = true; this.saveDirty = true; }
+  startLoop() { if (this.loop) return; this.loop = setInterval(() => this.tick(), 250); this.state.storage.setAlarm(Date.now() + 30000).catch(() => { }); }
+  tick() {
+    const S = this.S, t = Date.now();
+    if (!this.socks.size) { if (t - Math.max(...Object.values(this.closedAt), this.since) > 15000) { clearInterval(this.loop); this.loop = null; this.save(true); } return; }
+    if (!S) return;
+    try { if (gameTick(S, t)) this.commit(); if (t - this.awayChk > 2000) { this.awayChk = t; this.awayCheck(t); } } catch (e) { }
+    if (this.dirty && t - this.lastS >= 120) this.sendAll(t);
+    if (this.saveDirty && t - this.lastSave > 10000) this.save();
+  }
+  async save(now) {
+    if (!this.S || (!this.saveDirty && !now)) return;
+    this.saveDirty = false; this.lastSave = Date.now();
+    try { await this.state.storage.put("S", JSON.stringify(this.S)); } catch (e) { this.saveDirty = true; }
+  }
+  // quem está online; os controles de anfitrião passam pra outro se o criador sair
+  awayCheck(t) {
+    const S = this.S; let ch = false; const on = {};
+    S.players.forEach(p => { on[p.pid] = this.online(p.pid, t) || t - this.since < 12000 ? 1 : 0; });
+    if (JSON.stringify(on) !== JSON.stringify(S.on)) { S.on = on; ch = true; }
+    const own = S.owner && S.players.some(p => p.pid === S.owner) ? S.owner : null;
+    if (own && S.hostPid !== own && on[own]) { S.hostPid = own; ch = true; }
+    else if (!on[S.hostPid]) { const c = S.players.find(p => on[p.pid]); if (c && c.pid !== S.hostPid) { S.hostPid = c.pid; ch = true; } }
+    if (ch) this.commit();
+  }
+}
+
+export default {
+  async fetch(req, env) {
+    const u = new URL(req.url); const m = u.pathname.match(/^\/room\/([A-Za-z]{4})$/);
+    if (m) return env.ROOMS.get(env.ROOMS.idFromName(m[1].toUpperCase())).fetch(req);
+    return new Response("Brasileirão Imobiliário: servidor das salas no ar.", { headers: { "content-type": "text/plain; charset=utf-8", "access-control-allow-origin": "*" } });
+  }
+};
