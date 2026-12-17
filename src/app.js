@@ -1,9 +1,78 @@
+/* não redesenha a tela no meio de um toque/clique (senão o botão some e o clique se perde) */
+const HOLD = { down: false, pend: false, at: 0 };
+function holdRender(fn) { if (HOLD.down && Date.now() - HOLD.at < 1500) { HOLD.pend = fn; return true; } return false; }
+document.addEventListener("pointerdown", () => { HOLD.down = true; HOLD.at = Date.now(); }, true);
+["pointerup", "pointercancel"].forEach(ev => document.addEventListener(ev, () => { HOLD.down = false; if (HOLD.pend) { const f = HOLD.pend; HOLD.pend = false; setTimeout(f, 40); } }, true));
 /* ================= Brasileirão Imobiliário: telas e rede ================= */
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) { return null; } };
 const MYPID = store("bi_pid") || (() => { const p = "p" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); store("bi_pid", p); return p; })();
-const AVS = ["😎", "🦊", "🐸", "🐼", "🦁", "🐙", "👽", "🤖", "🐯", "🦄", "🐧", "🔥", "⚡", "🎯", "👑", "🐐"];
+/* ---------- camisas (avatar dos jogadores): padrões de clubes de verdade, sem escudo ---------- */
+// [padrão, cor 1, cor 2, cor 3, clube] · v listras verticais, h horizontais, s faixa diagonal, c faixa central, b faixa no peito, m mangas, x metades, p lisa
+const AVKITS = [
+  ["h", "#c8102e", "#111111", "", "Flamengo"], ["p", "#ffffff", "#111111", "", "Corinthians"], ["p", "#006437", "#ffffff", "", "Palmeiras"], ["b", "#ffffff", "#e30613", "#111111", "São Paulo"],
+  ["p", "#ffffff", "#111111", "", "Santos"], ["s", "#111111", "#ffffff", "", "Vasco"], ["v", "#8a1538", "#00613c", "#ffffff", "Fluminense"], ["v", "#111111", "#ffffff", "", "Botafogo"],
+  ["v", "#0d80bf", "#111111", "#ffffff", "Grêmio"], ["p", "#e30613", "#ffffff", "", "Internacional"], ["v", "#ffffff", "#111111", "", "Atlético-MG"], ["p", "#0033a0", "#ffffff", "", "Cruzeiro"],
+  ["b", "#ffffff", "#0055a4", "#e30613", "Bahia"], ["h", "#d0101b", "#0b3d91", "#ffffff", "Fortaleza"], ["h", "#d71920", "#111111", "", "Sport"], ["v", "#c8102e", "#111111", "", "Athletico-PR"],
+  ["v", "#111111", "#ffffff", "", "Ceará"], ["h", "#cc1010", "#111111", "", "Vitória"],
+  ["p", "#ffffff", "#e8c400", "", "Real Madrid"], ["v", "#a50044", "#004d98", "", "Barcelona"], ["p", "#6cabdd", "#ffffff", "", "Manchester City"], ["p", "#c8102e", "#ffffff", "", "Liverpool"],
+  ["p", "#da291c", "#111111", "", "Manchester United"], ["m", "#ef0107", "#ffffff", "", "Arsenal"], ["p", "#034694", "#ffffff", "", "Chelsea"], ["p", "#dc052d", "#ffffff", "", "Bayern"],
+  ["c", "#0a1d4a", "#d0101b", "#ffffff", "PSG"], ["v", "#ffffff", "#111111", "", "Juventus"], ["v", "#d0101b", "#111111", "", "Milan"], ["v", "#0a4aa6", "#111111", "", "Inter de Milão"],
+  ["p", "#fde100", "#111111", "", "Borussia Dortmund"], ["v", "#d0101b", "#ffffff", "", "Atlético de Madrid"], ["p", "#e30613", "#ffffff", "", "Benfica"], ["v", "#1d4fa8", "#ffffff", "", "Porto"]
+];
+const AVKITS_BR = 18; // as 18 primeiras são do Brasil
+function kitIdx(av, name) { const m = /^k(\d+)$/.exec(av || ""); if (m && AVKITS[+m[1]]) return +m[1]; let h = 0; for (const c of String(name || av || "?")) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % AVKITS.length; }
+function kitSVG(k, txt) {
+  const [pat, c1, c2, c3x] = AVKITS[k] || AVKITS[0], c3 = c3x || c2, id = "kt" + (kitSVG.n = (kitSVG.n || 0) + 1);
+  const SH = "M30 12 L42 8 Q50 16 58 8 L70 12 L92 26 L82 44 L72 38 L72 92 L28 92 L28 38 L18 44 L8 26 Z";
+  let d = "";
+  if (pat === "v") for (let i = 1; i < 9; i += 2) d += `<rect x="${i * 11.1}" y="0" width="11.1" height="100" fill="${c3x && i % 4 === 3 ? c3 : c2}"/>`;
+  if (pat === "h") for (let i = 1; i < 8; i += 2) d += `<rect x="0" y="${8 + i * 11}" width="100" height="11" fill="${c3x && i % 4 === 3 ? c3 : c2}"/>`;
+  if (pat === "s") d = `<path d="M18 20 L34 8 L86 92 L70 92 Z" fill="${c2}"/>`;
+  if (pat === "c") d = `<rect x="40" y="0" width="20" height="100" fill="${c2}"/>${c3x ? `<rect x="37" y="0" width="3" height="100" fill="${c3}"/><rect x="60" y="0" width="3" height="100" fill="${c3}"/>` : ""}`;
+  if (pat === "b") d = c3x ? `<rect x="0" y="38" width="100" height="7" fill="${c2}"/><rect x="0" y="45" width="100" height="4" fill="#ffffff"/><rect x="0" y="49" width="100" height="7" fill="${c3}"/>` : `<rect x="0" y="40" width="100" height="16" fill="${c2}"/>`;
+  if (pat === "m") d = `<path d="M70 12 L92 26 L82 44 L72 38 Z M30 12 L8 26 L18 44 L28 38 Z" fill="${c2}"/>`;
+  if (pat === "x") d = `<rect x="50" y="0" width="50" height="100" fill="${c2}"/>`;
+  const light = pat === "p" && /^#(f|e|6c|fd)/i.test(c1);
+  const t = txt ? `<text x="50" y="75" text-anchor="middle" font-family="Archivo, Inter, sans-serif" font-weight="900" font-size="32" fill="${light ? "#111" : "#fff"}" stroke="rgba(0,0,0,.5)" stroke-width="${light ? 0 : 1.2}">${String(txt).replace(/[<>&"]/g, "")}</text>` : "";
+  return `<svg class="kit" viewBox="4 4 92 92" aria-hidden="true"><defs><clipPath id="${id}"><path d="${SH}"/></clipPath></defs><path d="${SH}" fill="${c1}"/><g clip-path="url(#${id})">${d}</g><path d="M44 8 Q50 16 56 8 L58 9 Q50 22 42 9Z" fill="${pat === "p" ? c2 : "#fff"}"/><path d="${SH}" fill="none" stroke="rgba(0,0,0,.4)" stroke-width="2.5"/>${t}</svg>`;
+}
+function kitIni(name) { const w = String(name || "?").trim().split(/\s+/); return ((w[0] || "?")[0] + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase(); }
+/* camisa de um jogador da sala (p = {av, name}) */
+function AV(p) { return p ? kitSVG(kitIdx(p.av, p.name), kitIni(p.name)) : kitSVG(0, "?"); }
+/* seletor de camisa da tela inicial: Brasil e Europa */
+const KSHORT = { "Manchester City": "Man. City", "Manchester United": "Man. United", "Inter de Milão": "Inter", "Borussia Dortmund": "Dortmund", "Atlético de Madrid": "Atl. Madrid", "Internacional": "Inter-RS", "Athletico-PR": "Athletico" };
+function kitPicker(cur, name) {
+  const k = /^k\d+$/.test(cur || "") ? kitIdx(cur, name) : -1, ini = kitIni(name || "?");
+  const b = i => `<button type="button" class="${i === k ? "on" : ""}" data-a="av" data-k="k${i}" title="${AVKITS[i][4]}" aria-label="Camisa do ${AVKITS[i][4]}">${kitSVG(i, ini)}<small>${KSHORT[AVKITS[i][4]] || AVKITS[i][4]}</small></button>`;
+  const all = AVKITS.map((_, i) => i);
+  return `<div class="kitg"><span class="kitl">🇧🇷 Brasil</span><div class="kits">${all.slice(0, AVKITS_BR).map(b).join("")}</div><span class="kitl">🇪🇺 Europa</span><div class="kits">${all.slice(AVKITS_BR).map(b).join("")}</div>${k >= 0 ? `<span class="kitsel">Você vai jogar com a camisa do <b>${AVKITS[k][4]}</b></span>` : ""}</div>`;
+}
+
+/* ---------- troca a tela sem derrubar o campo em que a pessoa está digitando ---------- */
+function setApp(html, root) {
+  root = root || document.getElementById("app");
+  const ae = document.activeElement;
+  const typing = ae && ae.id && root.contains(ae) && (ae.tagName === "TEXTAREA" || (ae.tagName === "INPUT" && /^(text|search|email|tel|url|password|)$/.test(ae.type || "")));
+  if (!typing) { root.innerHTML = html; return; }
+  const tmp = root.cloneNode(false); tmp.innerHTML = html;
+  const nw = tmp.querySelector("#" + (window.CSS && CSS.escape ? CSS.escape(ae.id) : ae.id));
+  if (!nw || nw.tagName !== ae.tagName) { root.innerHTML = html; return; }
+  const sync = (o, n) => { for (const a of [...o.attributes]) if (!n.hasAttribute(a.name) && a.name !== "value") o.removeAttribute(a.name); for (const a of [...n.attributes]) if (a.name !== "value" && o.getAttribute(a.name) !== a.value) o.setAttribute(a.name, a.value); };
+  const walk = (o, n) => {
+    if (o === ae) { sync(o, n); return true; }
+    const nk = [...n.childNodes], ki = nk.findIndex(c => c === nw || (c.contains && c.contains(nw)));
+    const ok = [...o.childNodes].find(c => c === ae || (c.contains && c.contains(ae)));
+    if (ki < 0 || !ok || ok.nodeName !== nk[ki].nodeName) return false;
+    for (const c of [...o.childNodes]) if (c !== ok) o.removeChild(c);
+    nk.forEach((c, i) => { if (i < ki) o.insertBefore(c, ok); else if (i > ki) o.appendChild(c); });
+    if (o !== root) sync(o, n);
+    return walk(ok, nk[ki]);
+  };
+  if (!walk(root, tmp)) root.innerHTML = html;
+}
+
 const PAWN_COLORS = ["#f7c948", "#3fa9f5", "#ff4d61", "#19c37d", "#a98bff", "#ff8a3d", "#2fe0c0", "#ff9ecb"];
 const LITS_I = [5, 15, 25, 35], UTILS_I = [12, 28];
 let S = null;
@@ -20,7 +89,7 @@ function isMobile() { return window.innerWidth < 900; }
 function fm(n) { const neg = n < 0; return (neg ? "−" : "") + "R$ " + String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
 function plural(n, a, b) { return n === 1 ? a : b; }
 function online(pid) { return !S.on || S.on[pid] !== 0; }
-function tag(pid, extra) { const p = pl(pid); return `<span class="tagw" style="--c:${p.color}">${p.av ? `<i class="av">${esc(p.av)}</i>` : `<span class="dot"></span>`}${esc(p.name)}${extra || ""}</span>`; }
+function tag(pid, extra) { const p = pl(pid); return `<span class="tagw" style="--c:${p.color}"><i class="av">${AV(p)}</i>${esc(p.name)}${extra || ""}</span>`; }
 function dlEl(d) { return d ? `<b class="clock num" data-dl="${d}">–</b>` : ""; }
 function animDelay(t0) { return `animation-delay:${-Math.max(0, now() - t0)}ms`; }
 function seg(key, cur, opts, dis) { return `<div class="seg">${opts.map(([v, t]) => `<button data-a="set" data-k="${key}" data-v="${v}" class="${String(cur) === String(v) ? "on" : ""}" ${dis ? "disabled" : ""}>${t}</button>`).join("")}</div>`; }
@@ -73,7 +142,7 @@ function onSrv(m) {
 }
 function rooms() { try { return JSON.parse(store("bi_rooms") || "[]").filter(r => Date.now() - r.t < 2 * 864e5); } catch (e) { return []; } }
 function rememberRoom() { if (!S || !me()) return; const L = rooms().filter(r => r.code !== S.code); L.unshift({ code: S.code, t: Date.now() }); store("bi_rooms", JSON.stringify(L.slice(0, 4))); }
-function leaveRoom() { if (NET.ws && S && S.phase === "lobby" && me()) act({ t: "leave" }); if (NET.ws) { srvSend({ t: "bye" }); try { NET.ws.close(); } catch (e) { } } NET.ws = null; NET.code = null; NET.joined = false; NET.queue = []; S = null; UI.tp = {}; UI.anim = {}; store("bi_last", null); history.replaceState(null, "", location.pathname); render(); }
+function leaveRoom() { UI.invite = ""; if (NET.ws && S && S.phase === "lobby" && me()) act({ t: "leave" }); if (NET.ws) { srvSend({ t: "bye" }); try { NET.ws.close(); } catch (e) { } } NET.ws = null; NET.code = null; NET.joined = false; NET.queue = []; S = null; UI.tp = {}; UI.anim = {}; store("bi_last", null); history.replaceState(null, "", location.pathname); render(); }
 function newCode() { const A = "ABCDEFGHJKLMNPQRSTUVWXYZ"; let c = ""; for (let i = 0; i < 4; i++) c += A[Math.floor(Math.random() * A.length)]; return c; }
 function roomLink(code) { return location.origin + location.pathname + "?sala=" + code; }
 async function copyLink() {
@@ -146,12 +215,12 @@ function square(i) {
     if (b.k === "park") inner = `<div class="cn park">${ic("bus")}<b>Concentração</b><small>${S && S.settings.bicho ? `Bicho: <em class="num">${fm(S.pot || 0)}</em>` : "Descanso"}</small></div>`;
     if (b.k === "gojail") inner = `<div class="cn gojail"><span class="redcard"></span><b>Expulso!</b><small>Vá para o STJD</small></div>`;
   } else if (hasArt(b)) {
-    inner = `<span class="band"></span><span class="art">${crest(b, "sm")}${o ? artOf(i, o.lvl) : `<span class="sale">${b.big ? "<i>★</i>" : ""}${fm(b.price)}</span>`}</span><div class="body"><span class="nm">${esc(b.n)}</span>${o ? `<span class="pr num">${fm(rentNow(i))}</span>` : ""}</div>${o && o.lvl >= 4 ? `<i class="lk">🔒</i>` : ""}`;
+    inner = `<span class="band"></span><span class="art">${crest(b, "sm")}${o ? artOf(i, o.lvl) : `<span class="sale">${b.big ? "<i>★</i>" : ""}${fm(b.price)}</span>`}</span><div class="body"><span class="nm">${esc(b.n)}</span>${o ? `<span class="pr num">${fm(rentNow(i))}</span>` : ""}</div>${o && b.k === "club" ? `<i class="lvb l${o.lvl}" title="${esc(stName(i, o.lvl))}">N${o.lvl}</i>` : ""}${o && o.lvl >= 4 ? `<i class="lk">🔒</i>` : ""}`;
   } else {
     const lab = { lit: b.n, util: b.n, var: "VAR", mkt: "Mercado da Bola", tax: b.n }[b.k];
     inner = `<div class="body">${ic(sqIcon(b), "sqi")}<span class="nm">${esc(lab)}</span>${b.price ? `<span class="pr num">${o ? (b.k === "lit" ? fm(rentNow(i)) : "dados ×" + (UTILS_I.filter(j => ownerOf(j) === o.pid).length === 2 ? 10 : 4)) : fm(b.price)}</span>` : b.amt ? `<span class="pr num">−${fm(b.amt)}</span>` : ""}</div>`;
   }
-  return `<button class="${cls}" style="${style}" data-a="sq" data-i="${i}" aria-label="${esc(b.n)}">${inner}${owner ? `<i class="own" title="${esc(owner.name)}"><b>${esc(owner.av || owner.name.slice(0, 1))}</b></i>` : ""}</button>`;
+  return `<button class="${cls}" style="${style}" data-a="sq" data-i="${i}" aria-label="${esc(b.n)}">${inner}${owner ? `<i class="own" title="${esc(owner.name)}"><b>${AV(owner)}</b></i>` : ""}</button>`;
 }
 function hlSq(i) { return UI.tr && (UI.tr.give.includes(i) || UI.tr.get.includes(i)); }
 function boardHTML() {
@@ -196,7 +265,7 @@ function placeTokens() {
     const spread = n > 1 ? 1.9 : 0, cols = Math.min(n, 4), row = Math.floor(k / 4), col = k % 4, rows = Math.ceil(n / 4);
     x += (col - (cols - 1) / 2) * spread; y += (row - (rows - 1) / 2) * spread * 1.2;
     el.style.left = x + "%"; el.style.top = y + "%"; el.style.setProperty("--c", p.color);
-    if (el.dataset.c !== p.color + (p.av || "")) { el.dataset.c = p.color + (p.av || ""); el.innerHTML = pawnSVG(p) + `<span class="tav">${esc(p.av || p.name.slice(0, 1).toUpperCase())}</span>`; }
+    if (el.dataset.c !== p.color + (p.av || "")) { el.dataset.c = p.color + (p.av || ""); el.innerHTML = pawnSVG(p) + `<span class="tav">${AV(p)}</span>`; }
     el.classList.toggle("turn", !!T() && T().pid === p.pid); el.classList.toggle("me", p.pid === MYPID); el.classList.toggle("jailed", !!p.jail);
   });
   L.querySelectorAll(".tok").forEach(el => { if (!seen.has(el.dataset.p)) el.remove(); });
@@ -229,7 +298,7 @@ function centerHTML() {
   if (S.phase === "final") return `<div class="cbrand">${LOGO}<b>Fim de jogo</b></div>`;
   const th = T(); if (!th) return "";
   const p = pl(th.pid), mine = th.pid === MYPID, my = me();
-  const head = `<div class="turnhead"><span class="who" style="--c:${p.color}">${p.av ? `<i>${esc(p.av)}</i>` : ""}<b>${mine ? "Sua vez" : esc(p.name)}</b></span>${th.step === "auction" || th.step === "pen" ? "" : dlEl(th.dl)}</div>`;
+  const head = `<div class="turnhead"><span class="who" style="--c:${p.color}"><i>${AV(p)}</i><b>${mine ? "Sua vez" : esc(p.name)}</b></span>${th.step === "auction" || th.step === "pen" ? "" : dlEl(th.dl)}</div>`;
   let body = "";
   if (th.step === "roll") {
     const jailOpts = mine && p.jail ? `<div class="jailbox"><span>${ic("gavel")} Você está suspenso pelo STJD (tentativa ${p.jt + 1}/3)</span><div class="row cen"><button class="btn sm" data-a="jailpay" ${p.money < 50 ? "disabled" : ""}>Pagar ${fm(50)}</button>${p.free ? `<button class="btn sm green" data-a="jailcard">Usar efeito suspensivo</button>` : ""}</div></div>` : "";
@@ -257,7 +326,7 @@ function centerHTML() {
   } else if (th.step === "pen") {
     body = `<div class="wait">⚽ Disputa de pênaltis rolando…</div>`;
   } else if (th.step === "end") {
-    body = diceHTML() + lastLines() + (mine ? (my.money < 0 ? debtBox(my) : `<button class="btn gold big" data-a="end">Encerrar a vez</button>`) : `<div class="wait small">Vez de ${esc(p.name)}</div>`);
+    body = diceHTML() + lastLines() + (mine && my.money < 0 ? debtBox(my) : `<div class="passbar"><span class="wait small">${mine ? "Sua jogada acabou. Passando a vez…" : `Fim da jogada de ${esc(p.name)}…`}</span>${mine ? `<button class="btn sm ghost" data-a="end">Passar agora</button>` : ""}</div>`);
   }
   return `<div class="wm">Brasileirão<b>Imobiliário</b></div><div class="lights"><i></i><i></i><i></i><i></i></div>` + head + `<div class="cbody">${body}</div>` + centerFoot() + eventHTML();
 }
@@ -318,9 +387,9 @@ function eventHTML() {
   const e = UI.ev; if (!e || !S) return ""; const d = `animation-delay:${-(Date.now() - e.t0)}ms;--dur:${EV_MS[e.k]}ms`;
   const b = e.i != null ? BOARD[e.i] : null, who = e.pid ? pl(e.pid) : null;
   let h = "";
-  if (e.k === "turn") h = `<div class="evbig" style="--c:${who.color}"><span class="evav">${esc(who.av || who.name.slice(0, 1))}</span><b>${e.pid === MYPID ? "Sua vez!" : "Vez de " + esc(who.name)}</b></div>`;
+  if (e.k === "turn") h = `<div class="evbig" style="--c:${who.color}"><span class="evav">${AV(who)}</span><b>${e.pid === MYPID ? "Sua vez!" : "Vez de " + esc(who.name)}</b></div>`;
   if (e.k === "buy") h = `<span class="evk">${e.auc ? "🔨 Arrematou!" : "Comprou!"}</span>${hasArt(b) ? `<div class="evart pop">${artOf(e.i, 1)}</div>` : `<div class="evico">${ic(sqIcon(b))}</div>`}<b class="evt1">${hasArt(b) ? crest(b) : ""} ${esc(b.n)}</b>${tag(e.pid)}`;
-  if (e.k === "up") h = `<span class="evk">🏗️ Obra concluída!</span><div class="evart rise">${artOf(e.i, e.lvl)}</div><b class="evt1">${esc(stName(e.i, e.lvl))}</b><span class="evt2">${esc(b.n)} · ${e.lvl === 4 ? "🔒 ninguém recompra mais" : "ingresso " + fm(clubRent(b, e.lvl, ownsG(e.pid, b.g)))}</span>`;
+  if (e.k === "up") h = `<span class="evk">🏗️ Obra concluída!</span><div class="evart rise">${artOf(e.i, e.lvl)}</div><b class="evt1">${esc(stName(e.i, e.lvl))}</b><span class="lvline">${[1, 2, 3, 4].map(l => `<i class="${l <= e.lvl ? "on" : ""}"></i>`).join("")}<em>Nível ${e.lvl} de 4</em></span><span class="evt2">${esc(b.n)} · ${e.lvl === 4 ? "🔒 ninguém recompra mais" : "ingresso " + fm(clubRent(b, e.lvl, ownsG(e.pid, b.g)))}</span>`;
   if (e.k === "take") h = `<span class="evk hot">🔁 Recompra!</span>${hasArt(b) ? `<div class="evart shake">${artOf(e.i, S.own[e.i] ? S.own[e.i].lvl : 1)}</div>` : `<div class="evico">${ic(sqIcon(b))}</div>`}<b class="evt1">${hasArt(b) ? crest(b) : ""} ${esc(b.n)}</b><div class="row cen">${tag(e.from)}<span class="evarrow">➜</span>${tag(e.pid)}</div><span class="evt2 num">${fm(e.amt)}</span>`;
   if (e.k === "state") { const g = GROUPS[e.g]; h = `<span class="evk gold">⭐ Estado completo!</span><b class="evt1 st" style="--g:${g.color}">${esc(g.name)}</b><div class="row cen">${gIdx(g.id).map(i => crest(BOARD[i], "lg")).join("")}</div><span class="evt2">Ingresso em dobro em todos os clubes · ${tag(e.pid)}</span>`; }
   if (e.k === "lap") h = `<span class="evk">🏁 Volta completa!</span><b class="evt1 money num">+${fm(LAP_BONUS)}</b><span class="evt2">${tag(e.pid)} ${e.n}ª volta</span>`;
@@ -359,7 +428,7 @@ function playersPanel(bare) {
   return `<div class="${bare ? "" : "card "}col plist">${bare ? "" : `<div class="row"><h3 class="icb">${ic("users")} Jogadores</h3></div>`}${live.map(p => {
     const props = myProps(p.pid), full = GROUPS.filter(g => ownsG(p.pid, g.id));
     return `<button class="prow ${T() && T().pid === p.pid ? "turn" : ""} ${p.out ? "out" : ""} ${online(p.pid) ? "" : "off"} ${p.pid === MYPID ? "mine" : ""}" style="--c:${p.color}" data-a="who" data-k="${p.pid}">
-      <span class="pava">${esc(p.av || p.name.slice(0, 1))}</span><span class="pinfo"><b>${esc(p.name)}${p.pid === MYPID ? ` <em>você</em>` : ""}</b><small>${p.out ? "Faliu" : `${props.length} ${plural(props.length, "propriedade", "propriedades")}`}${p.jail ? " · 🟥 STJD" : ""}${p.free ? " · 📄×" + p.free : ""}${!online(p.pid) && !p.out ? " · offline" : ""}</small>
+      <span class="pava">${AV(p)}</span><span class="pinfo"><b>${esc(p.name)}${p.pid === MYPID ? ` <em>você</em>` : ""}</b><small>${p.out ? "Faliu" : `${props.length} ${plural(props.length, "propriedade", "propriedades")}`}${p.jail ? " · 🟥 STJD" : ""}${p.free ? " · 📄×" + p.free : ""}${!online(p.pid) && !p.out ? " · offline" : ""}</small>
       ${full.length ? `<span class="gdots">${full.map(g => `<i style="--g:${g.color}" title="${esc(g.name)}"></i>`).join("")}</span>` : ""}</span>
       <span class="pmoney num ${p.money < 0 ? "bad" : ""}" data-m="${p.pid}">${p.out ? "—" : fm(p.money)}</span></button>`;
   }).join("")}</div>`;
@@ -388,7 +457,7 @@ function clubActs(i, mine) {
 function clubLine(i, mine) {
   const b = BOARD[i], o = S.own[i], my = me(), acts = mine && my && my.money < 0 ? clubActs(i, mine) : "";
   const r = rentNow(i);
-  const info = o.lvl >= 4 ? "🔒 protegido" : `recompra ${fm(takeCostC(i))}`;
+  const info = o.lvl >= 4 || b.k === "lit" ? "🔒 protegido" : `recompra ${fm(takeCostC(i))}`;
   return `<div class="cline"><button class="clb" data-a="sq" data-i="${i}">${hasArt(b) ? `<span class="mst">${artOf(i, o.lvl)}</span>` : `<span class="mst ico">${ic(sqIcon(b), "sqi")}</span>`}<span class="cn2"><b>${hasArt(b) ? crest(b, "xs") + " " : ""}${esc(b.n)}${b.big ? ` <em class="bigs">★</em>` : ""}</b><small>${b.k === "club" ? stName(i, o.lvl) + " · " : b.k === "lit" ? esc(b.st) + " · " : ""}${r != null ? "ingresso " + fm(r) : "dados × " + (UTILS_I.filter(j => ownerOf(j) === o.pid).length === 2 ? 10 : 4)} · ${info}</small></span></button>${acts ? `<div class="cacts">${acts}</div>` : ""}</div>`;
 }
 function tradePanel() {
@@ -421,7 +490,7 @@ function logPanel() {
 function chatBox() { return `<div class="chat col"><div class="msgs">${(S.chat || []).map(c => `<div><b style="color:${c.c}">${esc(c.n)}:</b> ${esc(c.txt)}</div>`).join("") || `<span class="muted small">Ninguém falou nada ainda.</span>`}</div><div class="row"><input type="text" id="chatin" maxlength="200" placeholder="Mensagem" style="flex:1" autocomplete="off"><button class="btn sm" data-a="chat">Enviar</button></div></div>`; }
 function tabsPanel() {
   const inc = S.trades.filter(x => x.to === MYPID).length;
-  const tabs = [["clubes", "Clubes", "build"], ["neg", "Negociar" + (inc ? ` <em class="nbadge">${inc}</em>` : ""), "swap"], ["lances", "Lances", "chat"]];
+  const tabs = [["clubes", "Clubes", "build"], ["neg", "Negociar" + (inc ? ` <em class="nbadge">${inc}</em>` : ""), "swap"], ["lances", "Lances", "chat"]].filter(x => x[0] !== "neg" || S.settings.troca);
   const body = UI.tab === "neg" ? tradePanel() : UI.tab === "lances" ? logPanel() + chatBox() : clubsPanel(UI.who);
   return `<div class="card col tabsp"><div class="tabs2">${tabs.map(([k, l, i]) => `<button class="${UI.tab === k ? "on" : ""}" data-a="tab" data-k="${k}">${ic(i)} ${l}</button>`).join("")}</div>${body}</div>`;
 }
@@ -440,7 +509,7 @@ function deedModal() {
       <p class="small muted">Para subir de nível, o dono precisa cair de novo aqui. Quem cair na casa de outro paga o ingresso e pode recomprar por 1,5× o valor investido (menos no último nível, o ${esc(b.st)}). Completar ${esc(g.name)} dobra o ingresso de todos os clubes do estado.</p></div>`;
   } else if (b.k === "lit") {
     body = `<div class="deed lit" style="--g:${LIT_COLOR}"><div class="dhead">${crest(b, "lg")}<div><small>Litoral · ${esc(b.city)} · ${esc(b.st)}</small><h2>${esc(b.n)}</h2></div></div><div class="dart">${beach(b.a, b.b)}</div><table class="rtab">${LIT_RENT.map((r, k) => `<tr class="${o && LITS_I.filter(j => ownerOf(j) === o.pid).length === k + 1 ? "on" : ""}"><td>Com ${k + 1} ${plural(k + 1, "clube", "clubes")} do Litoral</td><td class="num">${fm(r)}</td></tr>`).join("")}</table>
-      <div class="dfoot"><span>Preço <b class="num">${fm(b.price)}</b></span>${o ? `<span>Recompra <b class="num">${fm(takeCostC(i))}</b></span>` : ""}</div><p class="small muted">Os clubes do Litoral não têm obra: o ingresso sobe conforme quantos deles o dono tem. Quem tiver os 4 (Santos, Sport, Vitória e Ceará) vence na hora.</p></div>`;
+      <div class="dfoot"><span>Preço <b class="num">${fm(b.price)}</b></span><span>🔒 Não pode ser recomprado</span></div><p class="small muted">Os clubes do Litoral não têm obra e não podem ser recomprados: o ingresso sobe conforme quantos deles o dono tem. Quem tiver os 4 (Santos, Sport, Vitória e Ceará) vence na hora.</p></div>`;
   } else if (b.k === "util") {
     body = `<div class="deed util"><div class="dhead">${ic(sqIcon(b), "dico")}<div><small>Patrocínio</small><h2>${esc(b.n)}</h2></div></div><table class="rtab"><tr><td>Com 1 patrocínio</td><td>4× os dados</td></tr><tr><td>Com os 2 patrocínios</td><td>10× os dados</td></tr></table><div class="dfoot"><span>Preço <b class="num">${fm(b.price)}</b></span>${o ? `<span>Recompra <b class="num">${fm(takeCostC(i))}</b></span>` : ""}</div></div>`;
   } else {
@@ -454,11 +523,12 @@ function deedModal() {
 
 /* ---------- moldura ---------- */
 function render() {
+  if (holdRender(render)) return;
   const ae = document.activeElement, keep = ae && ae.id ? { id: ae.id, s: ae.selectionStart, v: ae.value } : null;
   const key = S ? S.phase : "home"; const changed = key !== render.key, sy = changed ? 0 : window.scrollY; render.key = key;
   const ch = document.querySelector(".chat .msgs"), atBottom = !ch || ch.scrollHeight - ch.scrollTop - ch.clientHeight < 40;
   const tl = document.getElementById("toks"); if (tl) tl.remove();
-  $("#app").innerHTML = topBar() + `<main class="wrap ${changed ? "enter" : ""} ${S && S.phase === "game" ? "gamew" : ""}">${S ? room() : homeView()}</main>` + (UI.rules ? rulesModal() : "") + (S && S.phase === "game" ? deedModal() + penModal() : "") + (UI.qr ? qrModal() : "");
+  setApp(topBar() + `<main class="wrap ${changed ? "enter" : ""} ${S && S.phase === "game" ? "gamew" : ""}">${S ? room() : homeView()}</main>` + (UI.rules ? rulesModal() : "") + (S && S.phase === "game" ? deedModal() + penModal() : "") + (UI.qr ? qrModal() : ""));
   if (UI.qr) drawQR();
   if (keep) { const el = document.getElementById(keep.id); if (el) { if (keep.v != null && el.value !== keep.v && el.type !== "number") el.value = keep.v; el.focus(); if (keep.s != null && el.setSelectionRange) try { el.setSelectionRange(keep.s, keep.s); } catch (e) { } } }
   window.scrollTo(0, sy);
@@ -478,7 +548,7 @@ function room() {
   if (S.phase === "lobby") return spect + lobbyView();
   if (S.phase === "final") return spect + finalView();
   if (isMobile()) {
-    const tabs = [["mesa", "Mesa", "users"], ["clubes", "Clubes", "build"], ["neg", "Negociar", "swap"], ["lances", "Lances", "chat"]];
+    const tabs = [["mesa", "Mesa", "users"], ["clubes", "Clubes", "build"], ["neg", "Negociar", "swap"], ["lances", "Lances", "chat"]].filter(x => x[0] !== "neg" || S.settings.troca);
     const inc = S.trades.filter(x => x.to === MYPID).length;
     const body = UI.mtab === "clubes" ? clubsPanel(UI.who) : UI.mtab === "neg" ? tradePanel() : UI.mtab === "lances" ? logPanel() + chatBox() : playersPanel(true) + `<div class="row"><button class="btn sm ghost icb" data-a="mute">${ic(UI.mute ? "mute" : "sound")} Som ${UI.mute ? "desligado" : "ligado"}</button><button class="btn sm ghost icb" data-a="copy">${ic("link")} Link da sala</button></div>`;
     return spect + boardHTML() + `<nav class="mtabs">${tabs.map(([k, l, i]) => `<button class="${UI.mtab === k ? "on" : ""}" data-a="mtab" data-k="${k}">${ic(i)}<span>${l}${k === "neg" && inc ? ` <em class="nbadge">${inc}</em>` : ""}</span></button>`).join("")}</nav><div class="card col mpanel">${body}</div>`;
@@ -487,7 +557,11 @@ function room() {
 }
 
 /* ---------- início ---------- */
+function inviteView() {
+  return `<section class="invwrap"><div class="card col play invcard" id="jogar"><span class="kick">Você foi convidado</span><h2>Sala <b class="num">${esc(UI.invite)}</b></h2><label class="f" for="nm">Seu nome<input type="text" id="nm" maxlength="16" value="${esc(UI.name)}" placeholder="Ex.: Igão" autocomplete="off" enterkeyhint="go"></label><div class="f">Sua camisa${kitPicker(store("bi_av"), UI.name)}</div><input type="hidden" id="code" value="${esc(UI.invite)}"><button class="btn gold big" data-a="join">Entrar na sala</button><div class="err">${esc(UI.err)}</div><button class="btn sm ghost" data-a="noinv">Ver o jogo ou criar outra sala</button></div></section>`;
+}
 function homeView() {
+  if (UI.invite && !NET.code) return inviteView();
   const preview = [0, 1, 3, 5, 6, 9, 10, 37, 39];
   return `<section class="hero3"><div class="hcol">
     <div class="hbrand">${LOGO}<span>Brasileirão <b>Imobiliário</b></span></div>
@@ -509,17 +583,17 @@ function homeView() {
     <div>${ic("var")}<b>VAR</b><span>Cartas de sorte e revés: pênalti a favor, gol anulado, cartão vermelho.</span></div>
     <div>${ic("ball")}<b>Disputa de pênaltis</b><span>Escolha um adversário: um bate, o outro pula, e o vencedor leva o dinheiro.</span></div>
     <div>🔨<b>Leilão ao vivo</b><span>Ninguém quis comprar? A sala inteira dá lance na hora.</span></div>
-    <div>🔁<b>Recompra</b><span>Caiu no clube de alguém? Paga o ingresso e pode tomar o clube pagando 1,5× o que foi investido.</span></div>
+    <div>🔁<b>Recompra</b><span>Caiu no clube de alguém? Paga o ingresso e pode tomar o clube pagando 1,5× o que foi investido (menos os do Litoral).</span></div>
     <div>${ic("gavel")}<b>STJD</b><span>Expulso? Fica suspenso até tirar uma dupla, pagar a multa ou usar o efeito suspensivo.</span></div>
     <div>💰<b>Bicho da Concentração</b><span>Impostos e multas se acumulam. Quem cair na Concentração leva tudo.</span></div>
     <div>🏁<b>Bônus de volta</b><span>Toda volta completa no tabuleiro rende ${fm(LAP_BONUS)}.</span></div>
     <div>⭐<b>Estado completo</b><span>Fechou um estado? O ingresso de todos os clubes dele dobra.</span></div>
-    <div>${ic("swap")}<b>Negociações</b><span>Troque clubes e dinheiro com os outros a qualquer momento.</span></div></div>
+    <div>${ic("swap")}<b>Negociações (opcional)</b><span>Se a sala ligar, dá para trocar clubes e dinheiro. Troca que dá a vitória na hora não vale.</span></div></div>
   ${UI.invite ? `<div class="flash invite" style="margin-top:18px">🎟️ Você foi convidado para a sala <b>${esc(UI.invite)}</b>. Coloque seu nome e clique em <b>Entrar</b>.</div>` : ""}
   <div class="card col play" id="jogar" style="margin-top:22px">
     <div class="row"><span class="pi">🌐</span><div><h3>Jogar online</h3><span class="muted small">Crie uma sala e mande o link. De 2 a 8 jogadores, cada um no seu celular.</span></div></div>
     <div class="grid2"><label class="f" for="nm">Seu nome<input type="text" id="nm" maxlength="16" value="${esc(UI.name)}" placeholder="Ex.: Igão" autocomplete="off"></label>
-    <div class="f">Seu ícone<div class="avs">${AVS.map(a => `<button class="${(store("bi_av") || "") === a ? "on" : ""}" data-a="av" data-k="${a}">${a}</button>`).join("")}</div></div></div>
+    <div class="f">Sua camisa${kitPicker(store("bi_av"), UI.name)}</div></div>
     ${window.CG_SERVER ? `<div class="row"><button class="btn gold big" data-a="create">Criar sala</button><span class="muted small">ou</span><input type="text" id="code" maxlength="4" placeholder="Código" value="${esc(UI.invite)}" style="max-width:130px;text-transform:uppercase" autocomplete="off"><button class="btn big" data-a="join">Entrar</button></div>
     ${rooms().length ? `<div class="row"><span class="small muted">Voltar para:</span>${rooms().slice(0, 3).map(r => `<button class="btn sm" data-a="rejoin" data-k="${esc(r.code)}">Sala ${esc(r.code)}</button>`).join("")}</div>` : ""}`
     : `<div class="warn">O servidor das salas ainda não foi configurado nesta versão (arquivo <b>config.js</b>).</div>`}
@@ -546,12 +620,13 @@ function lobbyView() {
         <label class="f">Tempo por jogada${seg("tTurn", st.tTurn, [[30, "30s"], [60, "60s"], [90, "90s"], [0, "Livre"]], dis)}</label>
         <label class="f">Bicho na Concentração${seg("bicho", st.bicho, [[1, "Sim"], [0, "Não"]], dis)}</label>
         <label class="f">Leilão quando ninguém compra${seg("leilao", st.leilao, [[1, "Sim"], [0, "Não"]], dis)}</label>
+        <label class="f">Negociações entre jogadores${seg("troca", st.troca, [[0, "Não"], [1, "Sim"]], dis)}<span class="small muted">Se ligar, troca que daria a vitória na hora não vale.</span></label>
       </div>
       <div class="howwin"><b>Como ganhar nesta sala:</b> ${[st.inst ? "fechar os 4 clubes do Litoral, uma linha inteira do tabuleiro ou 3 estados" : "", st.mins ? `ter ${st.crit === "patrimonio" ? "o maior patrimônio" : "mais dinheiro"} quando acabar o tempo (${st.mins >= 60 ? (st.mins / 60).toString().replace(".", ",") + " h" : st.mins + " min"})` : "", "ser o último que não faliu"].filter(Boolean).join("; ou ")}.</div></div>
     <div class="card col"><h3>Os estados</h3><div class="states sm">${GROUPS.map(g => `<div class="st2" style="--g:${g.color}"><b>${esc(g.name)}</b><div>${gIdx(g.id).map(i => `<span>${crest(BOARD[i], "xs")}${esc(BOARD[i].n)}</span>`).join("")}</div></div>`).join("")}</div></div>
   </div><div class="col">
     <div class="card col"><div class="row"><h3>Jogadores</h3><span class="pill">${S.players.length}/8</span></div>
-      <div class="people">${S.players.map(p => `<div class="${online(p.pid) ? "" : "off"}"><span class="pawn" style="--c:${p.color}">${esc(p.av || p.name.slice(0, 1))}</span><b>${esc(p.name)}</b>${p.pid === S.hostPid ? " 👑" : ""}${p.pid === MYPID ? `<span class="pill you">você</span>` : ""}<span class="spacer"></span>${h && p.pid !== MYPID ? `<button class="btn sm ghost" data-a="kick" data-k="${p.pid}" title="Tirar da sala">✕</button>` : ""}</div>`).join("")}</div>
+      <div class="people">${S.players.map(p => `<div class="${online(p.pid) ? "" : "off"}"><span class="pawn" style="--c:${p.color}">${AV(p)}</span><b>${esc(p.name)}</b>${p.pid === S.hostPid ? " 👑" : ""}${p.pid === MYPID ? `<span class="pill you">você</span>` : ""}<span class="spacer"></span>${h && p.pid !== MYPID ? `<button class="btn sm ghost" data-a="kick" data-k="${p.pid}" title="Tirar da sala">✕</button>` : ""}</div>`).join("")}</div>
       ${me() ? `<div class="f">Cor do seu peão<div class="colors">${PAWN_COLORS.map(c => { const taken = S.players.some(p => p.color === c && p.pid !== MYPID); return `<button style="--c:${c}" class="${me().color === c ? "on" : ""}" data-a="color" data-k="${c}" ${taken ? "disabled" : ""}></button>`; }).join("")}</div></div>
       <div class="row"><input type="text" id="rn" maxlength="16" value="${esc(me().name)}" style="flex:1" autocomplete="off"><button class="btn sm" data-a="rename">Trocar nome</button></div>` : ""}
       ${h ? `<button class="btn gold big" data-a="start" ${S.players.length < 2 ? "disabled" : ""}>${S.players.length < 2 ? "Precisa de pelo menos 2 jogadores" : "Começar partida"}</button>` : `<div class="flash small">Esperando o anfitrião começar a partida.</div>`}</div>
@@ -561,7 +636,7 @@ function lobbyView() {
 /* ---------- fim de jogo ---------- */
 function finalView() {
   const w = S.win, wp = pl(w.pid);
-  return `<section class="champ2"><div class="trophy2">${ic("trophy")}</div><span class="kick">Fim de jogo</span><h1 style="--c:${wp.color}">${esc(wp.av || "")} ${esc(wp.name)}</h1><p>${esc(w.reason)}</p></section>
+  return `<section class="champ2"><div class="trophy2">${ic("trophy")}</div><span class="kick">Fim de jogo</span><h1 style="--c:${wp.color}">${AV(wp)} ${esc(wp.name)}</h1><p>${esc(w.reason)}</p></section>
   <div class="card col"><h3>Classificação final</h3><table class="tbl rank"><tr><th>#</th><th>Jogador</th><th>Dinheiro</th><th>Patrimônio</th><th>Propriedades</th></tr>
     ${w.rank.map((r, k) => `<tr class="${r.pid === MYPID ? "hum" : ""}"><td class="num">${k + 1}</td><td>${tag(r.pid)}${r.out ? ` <span class="pill bad">faliu</span>` : ""}</td><td class="num">${fm(r.money)}</td><td class="num">${fm(r.pat)}</td><td class="num">${myProps(r.pid).length}</td></tr>`).join("")}</table>
     ${isHost() ? `<button class="btn gold big" data-a="again">Jogar de novo</button>` : `<span class="muted small">O anfitrião pode começar outra partida.</span>`}</div>
@@ -574,12 +649,12 @@ function rulesModal() {
     <h4>Na sua vez</h4><p>Role os dados e ande. Tirou dupla? Joga de novo (três duplas seguidas é expulsão). Toda volta completa no tabuleiro vale <b>${fm(LAP_BONUS)}</b> de bônus.</p>
     <h4>Comprar</h4><p>Caiu num clube, estádio ou patrocínio sem dono? Pode comprar. Se não quiser, vai a leilão para a sala toda. Cada clube tem o seu preço, e os clubes grandes (★) cobram 25% a mais de ingresso.</p>
     <h4>Construir</h4><p>Todo clube comprado começa no <b>Campinho</b>. Para subir de nível você precisa <b>cair de novo na sua casa</b>: Campinho → Estádio de Bairro → Estádio → <b>o estádio de verdade do clube</b> (Allianz Parque, Maracanã, Arena MRV...). Cada nível aumenta muito o ingresso.</p>
-    <h4>Recompra</h4><p>Caiu no clube de outro jogador? Paga o ingresso e, se quiser, pode <b>recomprar</b> o clube pagando 1,5× tudo o que foi investido nele. O dinheiro vai para o dono e o estádio continua no mesmo nível. No último nível ninguém recompra mais.</p>
+    <h4>Recompra</h4><p>Caiu no clube de outro jogador? Paga o ingresso e, se quiser, pode <b>recomprar</b> o clube pagando 1,5× tudo o que foi investido nele. O dinheiro vai para o dono e o estádio continua no mesmo nível. No último nível ninguém recompra mais, e os 4 clubes do Litoral também não podem ser recomprados. Depois da sua jogada, a vez passa sozinha.</p>
     <h4>Estado completo</h4><p>Quem tiver todos os clubes de um estado cobra o <b>dobro de ingresso</b> em todos eles.</p>
     <h4>Litoral e patrocínios</h4><p>Os 4 clubes do Litoral (Santos, Sport, Vitória e Ceará) não têm obra: o ingresso sobe conforme quantos deles o dono tem. Os patrocínios cobram 4× os dados (ou 10× com os dois).</p>
     <h4>VAR e Mercado da Bola</h4><p>Cartas de sorte e revés. A carta <b>Disputa de pênaltis</b> te deixa escolher um adversário: cada um bate 3 pênaltis, escolhendo o canto em segredo, e quem vencer leva o dinheiro do outro.</p>
     <h4>STJD</h4><p>Cair em "Expulso!" ou tirar cartão vermelho manda você para o STJD. Para sair: tirar uma dupla, pagar R$ 50 ou usar o efeito suspensivo. Na terceira tentativa, você paga e sai.</p>
-    <h4>Dinheiro apertado</h4><p>Você pode vender propriedades para o banco por metade do que foi investido, ou negociar com os outros. Se a dívida não fechar, é falência: tudo vai para quem você devia.</p>
+    <h4>Dinheiro apertado</h4><p>Você pode vender propriedades para o banco por metade do que foi investido, ou negociar com os outros (se a sala ligou as negociações). Se a dívida não fechar, é falência: tudo vai para quem você devia.</p>
     <h4>Como ganhar</h4><p>Vence na hora quem fechar <b>os 4 clubes do Litoral</b>, <b>uma linha inteira</b> do tabuleiro ou <b>3 estados</b>. Se ninguém fechar até o fim do tempo, vence quem tiver mais dinheiro (ou maior patrimônio, se o anfitrião escolher). E quem sobrar sozinho, com todo mundo falido, também ganha.</p></div></div>`;
 }
 function qrModal() { return `<div class="modal" data-a="qrclose"><div class="mbox qrbox" data-stop="1"><button class="btn sm ghost mx" data-a="qrclose">${ic("x")}</button><h3>Aponte a câmera</h3><div id="qrc" class="qrc"><span class="muted">Gerando…</span></div><b class="qrcode num">${esc(S.code)}</b><span class="muted small">${esc(roomLink(S.code))}</span></div></div>`; }
@@ -657,6 +732,7 @@ document.addEventListener("click", e => {
     case "qrclose": UI.qr = false; return r();
     case "mute": UI.mute = !UI.mute; store("bi_mute", UI.mute ? "1" : null); return r();
     case "copy": return copyLink();
+    case "noinv": UI.invite = ""; UI.err = ""; history.replaceState(null, "", location.pathname); return render();
     case "av": store("bi_av", k); if (S && me()) act({ t: "avatar", av: k }); return r();
     case "create": case "join": case "rejoin": {
       const n = ($("#nm") && $("#nm").value.trim()) || UI.name; if (!n) { UI.err = "Coloque seu nome."; return r(); }
@@ -704,8 +780,12 @@ let rsz = 0; window.addEventListener("resize", () => { clearTimeout(rsz); rsz = 
 
 /* ---------- início ---------- */
 (function boot() {
+  if (!/^k\d+$/.test(store("bi_av") || "")) store("bi_av", "k" + Math.floor(Math.random() * AVKITS.length));
   const q = new URLSearchParams(location.search).get("sala");
-  if (q && /^[A-Za-z]{4}$/.test(q)) { UI.invite = q.toUpperCase(); if (UI.name && store("bi_last") === UI.invite) { srvConnect(UI.invite, false); } }
+  if (q && /^[A-Za-z]{4}$/.test(q)) { UI.invite = q.toUpperCase(); if (UI.name) srvConnect(UI.invite, false); }
   render();
   if (UI.invite && !NET.code) setTimeout(() => { const el = $("#jogar"); if (el) el.scrollIntoView({ behavior: "smooth", block: "center" }); }, 200);
 })();
+
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target && e.target.id === "nm" && !S) { e.preventDefault(); const b = document.querySelector(UI.invite ? '[data-a="join"]' : '[data-a="create"]'); if (b) b.click(); } });
+document.addEventListener("input", e => { if (e.target && e.target.id === "nm") document.querySelectorAll(".kits text").forEach(x => { x.textContent = kitIni(e.target.value || "?"); }); });

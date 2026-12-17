@@ -167,7 +167,8 @@ if (false) module.exports = { GROUPS, BOARD, LEVELS, LIT_RENT, RENT_MULT, UP_MUL
 
 const COLORS = ["#f7c948", "#3fa9f5", "#ff4d61", "#19c37d", "#a98bff", "#ff8a3d", "#2fe0c0", "#ff9ecb"];
 const MAX_PLAYERS = 8;
-const DEF = { cash: 1500, inst: 1, mins: 60, crit: "dinheiro", tTurn: 60, bicho: 1, leilao: 1 };
+const DEF = { cash: 1500, inst: 1, mins: 60, crit: "dinheiro", tTurn: 60, bicho: 1, leilao: 1, troca: 0 };
+const END_MS = 2600; // depois da jogada, a vez passa sozinha
 const JAIL = 10, JAIL_FEE = 50;
 const STEP_MS = 230, CARD_MS = 3200, PEN_SHOW = 2300, OFF_MS = 3500;
 const LITS = [5, 15, 25, 35], UTILS = [12, 28];
@@ -219,7 +220,7 @@ function rentOf(S, i, diceSum, opt) {
 function maxLvl(i) { return BOARD[i].k === "club" ? 4 : 1; }
 function upCost(i, lvl) { return r5(priceOf(i) * UP_MULT[lvl]); }           // custo para chegar no nível lvl
 function takeCost(S, i) { return r5((S.own[i].inv || priceOf(i)) * TAKEOVER); }
-function canTake(S, i) { const o = S.own[i]; return !!o && (o.lvl || 1) < 4; }
+function canTake(S, i) { const o = S.own[i]; return !!o && BOARD[i].k !== "lit" && (o.lvl || 1) < 4; } // Litoral não se recompra
 function sellVal(S, i) { return Math.floor((S.own[i].inv || priceOf(i)) / 2); }
 function giveProp(S, i, pid, t) { // muda o dono e avisa se completou um estado
   const b = BOARD[i]; S.own[i].pid = pid;
@@ -281,7 +282,7 @@ function nextTurn(S, t) {
   let nx = null; for (let k = 1; k <= S.order.length; k++) { const c = S.order[(i + k) % S.order.length]; if (!P(S, c).out) { nx = c; break; } }
   startTurn(S, nx, t);
 }
-function setStep(S, step, t, dl) { S.turn.step = step; S.turn.dl = dl === undefined ? dlFor(S, t) : dl; }
+function setStep(S, step, t, dl) { S.turn.step = step; S.turn.dl = dl === undefined ? (step === "end" && cur(S) && cur(S).money >= 0 ? t + END_MS : dlFor(S, t)) : dl; }
 function moveBy(S, p, n, t, opt) {
   opt = opt || {};
   const from = p.pos, to = ((from + n) % 40 + 40) % 40;
@@ -449,11 +450,17 @@ function liquidate(S, p, t) { // tempo esgotado com dívida: vende as propriedad
 }
 
 /* ---------- negociações ---------- */
+function tradeWins(S, x) { // a troca daria a vitória na hora para alguém?
+  const bk = {}; [...x.give, ...x.get].forEach(i => { bk[i] = S.own[i].pid; }); x.give.forEach(i => { S.own[i].pid = x.to; }); x.get.forEach(i => { S.own[i].pid = x.from; });
+  const w = instantWin(S, x.from) || instantWin(S, x.to); Object.keys(bk).forEach(i => { S.own[i].pid = bk[i]; }); return !!w;
+}
 function tradeOk(S, x) {
+  if (!S.settings.troca) return false;
   const A = P(S, x.from), B = P(S, x.to); if (!A || !B || A.out || B.out) return false;
   if (x.give.some(i => ownerOf(S, i) !== A.pid) || x.get.some(i => ownerOf(S, i) !== B.pid)) return false;
   if (x.gm > Math.max(0, A.money) || x.tm > Math.max(0, B.money)) return false;
-  return x.give.length + x.get.length + x.gm + x.tm > 0;
+  if (x.give.length + x.get.length + x.gm + x.tm <= 0) return false;
+  return !tradeWins(S, x);
 }
 
 /* ---------- ações ---------- */
@@ -473,7 +480,7 @@ function applyAction(S, a, pid, t) {
     if (a.t === "color") { if (!COLORS.includes(a.c) || S.players.some(x => x.color === a.c)) return false; p.color = a.c; return true; }
     if (a.t === "set") {
       if (!host) return false; const st = S.settings, v = a.v;
-      const opts = { cash: [1500, 2000, 2500], inst: [0, 1], mins: [0, 30, 45, 60, 90, 120], crit: ["dinheiro", "patrimonio"], tTurn: [0, 30, 60, 90], bicho: [0, 1], leilao: [0, 1] };
+      const opts = { cash: [1500, 2000, 2500], inst: [0, 1], mins: [0, 30, 45, 60, 90, 120], crit: ["dinheiro", "patrimonio"], tTurn: [0, 30, 60, 90], bicho: [0, 1], leilao: [0, 1], troca: [0, 1] };
       if (!opts[a.k]) return false; const val = typeof opts[a.k][0] === "number" ? +v : String(v);
       if (!opts[a.k].includes(val)) return false;
       if (a.k === "inst" && !val && !st.mins) st.mins = 60; // precisa de algum jeito de acabar
@@ -604,7 +611,7 @@ function gameTick(S, t) {
 function view(S, pid) {
   const V = JSON.parse(JSON.stringify(S));
   delete V.decks; delete V.seqs; V.seq = (S.seqs || {})[pid] || 0;
-  if (V.turn && V.turn.pen && !V.turn.pen.showT) { const ch = V.turn.pen.ch; V.turn.pen.chosen = Object.keys(ch); V.turn.pen.ch = ch[pid] != null ? { [pid]: ch[pid] } : {}; }
+  if (V.turn && V.turn.pen && V.turn.pen.ch && !V.turn.pen.showT) { const ch = V.turn.pen.ch; V.turn.pen.chosen = Object.keys(ch); V.turn.pen.ch = ch[pid] != null ? { [pid]: ch[pid] } : {}; }
   if (V.turn && V.turn.card) { const c = V.turn.card; c.card = (c.kind === "var" ? VAR_CARDS : MKT_CARDS)[c.id]; }
   return V;
 }
