@@ -4,12 +4,13 @@
 
 const COLORS = ["#f7c948", "#3fa9f5", "#ff4d61", "#19c37d", "#a98bff", "#ff8a3d", "#2fe0c0", "#ff9ecb"];
 const MAX_PLAYERS = 8;
-const DEF = { cash: 1500, inst: 1, mins: 60, crit: "dinheiro", tTurn: 60, bicho: 1, leilao: 1, troca: 0 };
+const DEF = { cash: 1500, inst: 1, mins: 60, crit: "dinheiro", tTurn: 60, bicho: 1, leilao: 1, troca: 0, ev: 1 };
 const END_MS = 2600; // depois da jogada, a vez passa sozinha
 const JAIL = 10, JAIL_FEE = 50;
 const STEP_MS = 230, CARD_MS = 3200, PEN_SHOW = 2300, OFF_MS = 3500;
 const LITS = [5, 15, 25, 35], UTILS = [12, 28];
 
+function tlSnap(S, box, f) { box.tl = box.tl || []; const v = {}; S.players.forEach(p => { v[p.pid] = Math.round(f(p)); }); box.tl.push(v); if (box.tl.length > 90) box.tl = box.tl.filter((_, i) => i % 2 === 0 || i === box.tl.length - 1); } // linha do tempo para o gráfico do fim
 function rnd(n) { return Math.floor(Math.random() * n); }
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = rnd(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function cleanTxt(s, n) { return String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, n); }
@@ -46,7 +47,36 @@ function propsOf(S, pid) { return Object.keys(S.own).map(Number).filter(i => S.o
 function r5(x) { return Math.round(x / 5) * 5; }
 function patrimonio(S, p) { return p.money + propsOf(S, p.pid).reduce((s, i) => s + (S.own[i].inv || priceOf(i)), 0); }
 function clubRent(b, lvl, full) { return r5(b.price * RENT_MULT[lvl] * (b.big ? 1.25 : 1) * (full ? 2 : 1)); }
-function rentOf(S, i, diceSum, opt) {
+/* ---------- eventos de rodada: mudam o ingresso até a próxima rodada ---------- */
+const EVENTS = [
+  { k: "classico", n: "Rodada de clássico", d: g => `Ingresso em dobro em ${GROUPS[g].name} nesta rodada.`, grp: 1 },
+  { k: "copa", n: "Copa do Brasil", d: g => `Time de ${GROUPS[g].name} poupando titular: ingresso pela metade lá nesta rodada.`, grp: 1 },
+  { k: "fifa", n: "Data FIFA", d: () => "Sem os craques: todos os ingressos pela metade nesta rodada." },
+  { k: "festa", n: "Festa da torcida", d: () => "Estádios do clube (nível 4) cobram 50% a mais nesta rodada." },
+  { k: "verao", n: "Alta temporada", d: () => "Praia lotada: ingresso do Litoral em dobro nesta rodada." },
+  { k: "chuva", n: "Temporal", d: () => "Chuva forte esvaziou os campinhos: clubes de nível 1 e 2 cobram metade." }
+];
+function evMult(S, i) {
+  const e = S.ev; if (!e) return 1; const b = BOARD[i], o = S.own[i];
+  if (e.k === "classico") return b.k === "club" && b.g === e.g ? 2 : 1;
+  if (e.k === "copa") return b.k === "club" && b.g === e.g ? 0.5 : 1;
+  if (e.k === "fifa") return 0.5;
+  if (e.k === "festa") return b.k === "club" && o && (o.lvl || 1) === 4 ? 1.5 : 1;
+  if (e.k === "verao") return b.k === "lit" ? 2 : 1;
+  if (e.k === "chuva") return b.k === "club" && o && (o.lvl || 1) <= 2 ? 0.5 : 1;
+  return 1;
+}
+function roundOf(S) { return Math.max(1, Math.ceil(((S.turn && S.turn.n) || 1) / Math.max(1, S.players.filter(p => !p.out).length))); }
+function rollEvent(S, t) {
+  if (!S.settings.ev) { S.ev = null; return; }
+  const r = roundOf(S); if (S.evR === r) return; S.evR = r;
+  if (r < 2 || Math.random() > 0.5) { S.ev = null; return; } // metade das rodadas tem evento, nunca na primeira
+  const E = EVENTS[Math.floor(Math.random() * EVENTS.length)], g = E.grp ? Math.floor(Math.random() * GROUPS.length) : null;
+  S.ev = { k: E.k, n: E.n, d: E.d(g), g, r };
+  fx(S, { k: "ev", n: E.n, d: S.ev.d }, t); addLog(S, `📣 ${E.n}: ${S.ev.d}`, "ev", t);
+}
+function rentOf(S, i, diceSum, opt) { const v = rentBase(S, i, diceSum, opt); return v ? r5(v * evMult(S, i)) || 5 : 0; }
+function rentBase(S, i, diceSum, opt) {
   const b = BOARD[i], o = S.own[i]; opt = opt || {};
   if (!o) return 0;
   if (b.k === "club") return clubRent(b, o.lvl || 1, ownsGroup(S, o.pid, b.g));
@@ -89,6 +119,7 @@ function ranking(S) {
   return S.players.slice().sort((a, b) => (a.out - b.out) || (b.out ? (b.outT || 0) - (a.outT || 0) : key(b) - key(a))).map(p => ({ pid: p.pid, money: p.money, pat: patrimonio(S, p), out: p.out }));
 }
 function finish(S, pid, reason, t) {
+  tlSnap(S, S, p => p.out ? 0 : patrimonio(S, p));
   S.phase = "final"; S.win = { pid, reason, rank: ranking(S), t };
   if (pid) { S.win.rank = [S.win.rank.find(r => r.pid === pid)].concat(S.win.rank.filter(r => r.pid !== pid)); }
   S.turn = null; S.trades = []; addLog(S, (pid ? nm(S, pid) + " venceu! " : "") + reason, "win", t);
@@ -111,12 +142,14 @@ function dlFor(S, t, sec) { const s = sec != null ? sec : S.settings.tTurn; retu
 function cur(S) { return S.turn && P(S, S.turn.pid); }
 function startTurn(S, pid, t) {
   S.turn = { pid, step: "roll", dice: S.turn ? S.turn.dice : null, dbl: 0, rolled: false, dl: dlFor(S, t), n: (S.turn ? S.turn.n : 0) + 1 };
+  rollEvent(S, t);
 }
 function nextTurn(S, t) {
   if (S.settings.mins && t >= S.endAt) { timeUp(S, t); return; }
   const ids = S.order.filter(pid => !P(S, pid).out); if (!ids.length) return;
   const i = S.order.indexOf(S.turn ? S.turn.pid : null);
   let nx = null; for (let k = 1; k <= S.order.length; k++) { const c = S.order[(i + k) % S.order.length]; if (!P(S, c).out) { nx = c; break; } }
+  if (S.order.indexOf(nx) <= i) tlSnap(S, S, p => p.out ? 0 : patrimonio(S, p)); // volta completa na mesa
   startTurn(S, nx, t);
 }
 function setStep(S, step, t, dl) { S.turn.step = step; S.turn.dl = dl === undefined ? (step === "end" && cur(S) && cur(S).money >= 0 ? t + END_MS : dlFor(S, t)) : dl; }
@@ -317,7 +350,7 @@ function applyAction(S, a, pid, t) {
     if (a.t === "color") { if (!COLORS.includes(a.c) || S.players.some(x => x.color === a.c)) return false; p.color = a.c; return true; }
     if (a.t === "set") {
       if (!host) return false; const st = S.settings, v = a.v;
-      const opts = { cash: [1500, 2000, 2500], inst: [0, 1], mins: [0, 30, 45, 60, 90, 120], crit: ["dinheiro", "patrimonio"], tTurn: [0, 30, 60, 90], bicho: [0, 1], leilao: [0, 1], troca: [0, 1] };
+      const opts = { cash: [1500, 2000, 2500], inst: [0, 1], mins: [0, 30, 45, 60, 90, 120], crit: ["dinheiro", "patrimonio"], tTurn: [0, 30, 60, 90], bicho: [0, 1], leilao: [0, 1], troca: [0, 1], ev: [0, 1] };
       if (!opts[a.k]) return false; const val = typeof opts[a.k][0] === "number" ? +v : String(v);
       if (!opts[a.k].includes(val)) return false;
       if (a.k === "inst" && !val && !st.mins) st.mins = 60; // precisa de algum jeito de acabar
@@ -327,9 +360,9 @@ function applyAction(S, a, pid, t) {
     if (a.t === "start") {
       if (!host || S.players.length < 2) return false;
       S.players.forEach(x => { x.money = S.settings.cash; x.pos = 0; x.laps = 0; x.jail = false; x.jt = 0; x.free = 0; x.out = false; x.debtTo = null; delete x.outT; });
-      S.order = shuffle(S.players.map(x => x.pid)); S.own = {}; S.pot = 0; S.trades = []; S.log = []; S.win = null; S.fxl = [];
+      S.order = shuffle(S.players.map(x => x.pid)); S.tl = []; S.own = {}; S.pot = 0; S.trades = []; S.log = []; S.win = null; S.fxl = [];
       S.decks = { var: shuffle(VAR_CARDS.map((c, i) => i)), mkt: shuffle(MKT_CARDS.map((c, i) => i)) };
-      S.phase = "game"; S.startT = t; S.endAt = S.settings.mins ? t + S.settings.mins * 60000 : 0; S.turn = null;
+      S.phase = "game"; S.startT = t; S.endAt = S.settings.mins ? t + S.settings.mins * 60000 : 0; S.turn = null; S.ev = null; S.evR = 0;
       addLog(S, "Bola rolando! Ordem: " + S.order.map(x => nm(S, x)).join(", "), "start", t);
       startTurn(S, S.order[0], t); S.turn.n = 1; return true;
     }

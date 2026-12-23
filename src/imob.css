@@ -653,6 +653,8 @@ i.av svg.kit,.av svg.kit{width:1.25em;height:1.25em}
 .st2.lit2{grid-column:1/-1}
 .st2.lit2>div{display:flex;flex-wrap:wrap;gap:6px 18px}
 .st2.lit2>small{display:block;padding:0 10px 9px;color:var(--muted);font-size:12px}
+.gcard{position:relative}.gcard::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:4;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.28) 47%,rgba(255,255,255,.06) 53%,transparent 62%) no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");background-size:260% 100%,150px 150px;background-position:130% 0,0 0;mix-blend-mode:overlay;opacity:.75;animation:sheen 1.4s .3s cubic-bezier(.2,.8,.2,1) both}@keyframes sheen{to{background-position:-40% 0,0 0}}
+.cfoot .evpill{background:#ffd23f;color:#1a1405;border-color:#1a1405;font-weight:800;max-width:46vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* ==================== VISUAL "DIA DE JOGO" ====================
    Camada de design comum a todos os jogos. Cada jogo só define as cores
    (--acc, --acc2) e o texto da faixa que corre no topo (--tick).          */
@@ -871,5 +873,114 @@ svg.ico{width:1.2em;height:1.2em;vertical-align:-.22em;flex:none;color:var(--acc
  header.top .btn.sm{padding-left:9px;padding-right:9px}
  header.top{gap:5px}
 }
+/* ==================== MODO CLARO (html.light) ==================== */
+html.light{--bg:#f2eee6;--bg2:#e9e3d6;--surface:#ffffff;--surface2:#f5f1e9;--line:rgba(24,22,30,.14);--line2:rgba(24,22,30,.2);--ink:#17181d;--muted:#5b5f6b;
+  --paper:#f2eee6;--panel:#ffffff;--panel2:#f4efe6;--edge:rgba(20,20,30,.13);--hard:#1a1a1f;--shadow:0 10px 26px rgba(40,30,10,.12);color-scheme:light}
+html.light,html.light body{background:var(--paper)!important;color:var(--ink)}
+html.light body{background:
+  radial-gradient(1100px 520px at 0% -10%,color-mix(in srgb,var(--acc) 18%,transparent),transparent 65%),
+  radial-gradient(900px 520px at 100% 0%,color-mix(in srgb,var(--acc2) 16%,transparent),transparent 60%),
+  var(--paper)!important}
+html.light body::before{opacity:.05;mix-blend-mode:multiply}
+html.light body::after{opacity:.25}
+html.light .top,html.light header.top{background:rgba(255,253,248,.92)!important;box-shadow:0 1px 0 var(--edge),0 6px 20px rgba(40,30,10,.06)}
+html.light .card,html.light .banner,html.light .mbox,html.light .sheetbox,html.light .sheetbox2,html.light .modal>div,html.light [class*="feat"]>*,html.light .wins>*,html.light .st2,html.light .poster,html.light .edsec{background:var(--panel)!important;color:var(--ink);border-color:var(--edge)!important;box-shadow:0 2px 0 rgba(0,0,0,.04),0 12px 28px -14px rgba(40,30,10,.25)!important}
+html.light .btn{background:#fff!important;color:var(--ink)!important;border-color:rgba(20,20,30,.22)!important}
+html.light .btn:hover:not(:disabled){background:#fbf8f1!important}
+html.light .btn.gold{background:var(--acc)!important;color:var(--on-acc)!important;border-color:var(--hard)!important}
+html.light .btn.ghost{background:transparent!important}
+html.light input,html.light select,html.light textarea{background:#fff!important;color:var(--ink)!important;border-color:rgba(20,20,30,.2)!important}
+html.light [class^="hero"] p,html.light [class*=" hero"] p{color:#3a3d47!important}
+html.light [class^="hero"] h1,html.light [class*=" hero"] h1{text-shadow:3px 3px 0 rgba(0,0,0,.12)}
+html.light [class^="hero"] h1 b,html.light [class^="hero"] h1 em,html.light [class*=" hero"] h1 b,html.light [class*=" hero"] h1 em{-webkit-text-fill-color:color-mix(in srgb,var(--acc) 78%,#000)!important;color:color-mix(in srgb,var(--acc) 78%,#000)!important}
+html.light .hstats{background:#fff}
+html.light .hstats span,html.light .hstats small{color:var(--muted)!important}
+html.light .hstats b,html.light .hstats .num{color:color-mix(in srgb,var(--acc) 75%,#000)!important}
+html.light .muted,html.light .small.muted{color:var(--muted)!important}
+html.light .chip,html.light .pill{background:#fff;color:var(--ink);border-color:var(--edge)}
+html.light .bnav{background:rgba(255,253,248,.95)!important;border-top-color:var(--edge)!important}
+html.light .bnav button.on svg{color:color-mix(in srgb,var(--acc) 80%,#000)}
+html.light .msgs,html.light .chat .msgs{background:var(--surface2)!important}
+html.light .flash{background:color-mix(in srgb,var(--acc) 10%,#fff)!important;color:var(--ink)}
+html.light .dica{background:color-mix(in srgb,var(--acc) 9%,#fff)}
+html.light .dica>b{color:color-mix(in srgb,var(--acc) 70%,#000)}
+html.light .sec h2,html.light h2,html.light h3{color:var(--ink)}
+html.light .sec h2::before{color:color-mix(in srgb,var(--acc) 75%,#000)!important}
+html.light .toast{background:#17181d!important;color:#fff!important}
+html.light .qrcode{color:color-mix(in srgb,var(--acc2) 60%,#000)}
+/* tabuleiros, mapas e cartas continuam no visual próprio (eles já são "objetos" coloridos) */
+html.light .hboard,html.light .mapbox,html.light .stage3d{--ink:#f4f1ea}
+/* botão de tema */
+.thm svg{width:18px;height:18px}
+@media (max-width:440px){header.top:has(.chip) .thm{display:none}}
+html.thm-anim,html.thm-anim *{transition:background-color .35s,color .35s,border-color .35s!important}
+html.light .brand{color:var(--ink)!important}
+html.light .brand b,html.light .brand em{color:color-mix(in srgb,var(--acc) 72%,#000)!important}
+html.light .hero,html.light[data-theme=claro] .hero2{background:radial-gradient(700px 360px at 85% 10%,color-mix(in srgb,var(--acc) 22%,transparent),transparent 70%),radial-gradient(600px 300px at 10% 0,color-mix(in srgb,var(--acc2) 22%,transparent),transparent 70%),linear-gradient(160deg,#fffdf8,#f3eee4)!important;border-color:var(--edge)!important;box-shadow:0 18px 44px -20px rgba(40,30,10,.3)!important}
+html.light .hero::after{opacity:.35}
+html.light .hero-stats div{background:#fff!important;border-color:var(--edge)!important}
+html.light .hero-stats span{color:var(--muted)!important}
+html.light .hero-stats b{color:color-mix(in srgb,var(--acc) 70%,#000)!important}
+html.light .hero h1,html.light .hero2 h1{color:var(--ink)!important}
+html.light .hero p,html.light .hero2 p{color:#3a3d47!important}
+html.light .bname{background:none!important;-webkit-text-fill-color:currentColor;color:var(--ink)!important}
+/* peças de jogo (cartas, placares, cards de jogador, tabuleiros) continuam escuras no modo claro: são objetos, não página */
+html.light :is(.pcard,.ccard,.stage3d,.hstop,.gcard,.sb,.pa-c,.tc4,.mp-art,.chalk,.tside,.p-art,.sboard,.champ2,.poster,.kits button,.dk7a,.live,.mymini,.reveal4,.mesa,.myhand){--ink:#f4f1ea;--muted:#a7abb6;--line:rgba(255,255,255,.12);color:#f4f1ea}
+html.light :is(.pcard,.ccard,.gcard,.tc4) .pill,html.light :is(.pcard,.ccard,.gcard) .chip{background:rgba(255,255,255,.08);color:#f4f1ea;border-color:rgba(255,255,255,.18)}
+html.light table th{color:var(--muted)}
+html.light .dica{background:color-mix(in srgb,var(--acc) 10%,#fff)!important}
+/* textos que eram brancos fixos: no claro usam a tinta da página (dentro das peças escuras a tinta continua clara) */
+html.light #app :is(.log div,.ft span,.chip b,.camrow .btn,.tagw,.ahead span,.ahead b,.qo,label.f,.f,.seg button,.kitl,.kitsel,.kitsel b,.spinres span,.incs span,.mleg .hl,.tvbar span,.p-txt b,.p-txt span,.vsmid b,.tside .btn,.card p,.card p b,.card b,.card span:not([class]),.who .tagw,.row>b){color:var(--ink)!important}
+html.light #app :is(.spinres .num,.pv .num,.mine .num,.sr .tot,.sr .plus,.chip .num,.num.big){color:color-mix(in srgb,var(--acc) 70%,#000)!important}
+html.light #app svg text{fill:revert-layer}
+html.light #app details span em{color:color-mix(in srgb,var(--acc) 70%,#000)!important}
+html.light #app .legend span{color:var(--ink)!important}
+html.light :is(.board,.prow,.bars,.clock){--ink:#f4f1ea;--muted:#a7abb6;color:#f4f1ea}
+html.light #app .pmoney{color:color-mix(in srgb,var(--acc) 70%,#000)!important}
+/* transição de tela */
+#app.scr-in main>*,#app.scr-in>section,#app.scr-in .wrap>*{animation:scrIn .5s cubic-bezier(.2,.8,.2,1) both}
+#app.scr-in main>*:nth-child(2),#app.scr-in .wrap>*:nth-child(2){animation-delay:.05s}
+#app.scr-in main>*:nth-child(3),#app.scr-in .wrap>*:nth-child(3){animation-delay:.1s}
+#app.scr-in main>*:nth-child(n+4),#app.scr-in .wrap>*:nth-child(n+4){animation-delay:.14s}
+@keyframes scrIn{from{opacity:0;transform:translateY(14px) scale(.995)}}
+.modal>*,.sheetbox,.sheetbox2,.qrmodal .mbox{animation:popIn .28s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes popIn{from{opacity:0;transform:translateY(10px) scale(.96)}}
+@media (prefers-reduced-motion:reduce){#app.scr-in *{animation:none!important}}
+
+/* cartas com textura de papel e brilho */
+.oc::after,.ncard::before,.tcard::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:4;
+  background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.28) 47%,rgba(255,255,255,.06) 53%,transparent 62%) no-repeat,url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size:260% 100%,150px 150px;background-position:130% 0,0 0;mix-blend-mode:overlay;opacity:.75;transition:background-position .9s cubic-bezier(.2,.8,.2,1)}
+.oc:hover::after,.ncard:hover::before,.tcard:hover::before{background-position:-40% 0,0 0}
+.tc4,.oc,.pcard,.ncard,.tcard,.gcard,.ccard{box-shadow:inset 0 1px 0 rgba(255,255,255,.28),inset 0 -2px 0 rgba(0,0,0,.28),0 10px 22px -10px rgba(0,0,0,.55)}
+.tc4:hover,.gcard:hover{transform:translateY(-2px) rotate(-.4deg)}
+.tc4,.gcard{transition:transform .2s cubic-bezier(.2,.8,.2,1)}
+/* logo completo na capa */
+.hlogo{display:block;margin:0 0 6px;line-height:0}
+.hlogo svg.marca{width:min(420px,100%);height:auto;filter:drop-shadow(0 10px 22px rgba(0,0,0,.35));animation:logoIn .8s cubic-bezier(.2,.9,.3,1.25) both}
+h1.hlogo{font-size:0!important;text-shadow:none!important}
+h1.hlogo svg.marca{width:min(520px,100%)}
+.kart.hlogo svg.marca{width:100%;max-width:440px;margin:0 auto;display:block}
+@keyframes logoIn{from{opacity:0;transform:translateY(-10px) scale(.94)}}
+@media (max-width:640px){.hlogo svg.marca{width:min(320px,100%)}}
+.brand svg{border-radius:22%}
 
 :root{--acc:#2fd16a;--acc2:#ffd23f;--tick:"BRASILEIRÃO IMOBILIÁRIO ★ COMPRE CLUBES ★ CONSTRUA ARENAS ★ QUEBRE OS AMIGOS ★ FECHE O LITORAL ★ BRASILEIRÃO IMOBILIÁRIO ★ COMPRE CLUBES ★ CONSTRUA ARENAS ★ QUEBRE OS AMIGOS ★ FECHE O LITORAL ★ BRASILEIRÃO IMOBILIÁRIO ★ COMPRE CLUBES ★ CONSTRUA ARENAS ★ QUEBRE OS AMIGOS ★ FECHE O LITORAL ★ BRASILEIRÃO IMOBILIÁRIO ★ COMPRE CLUBES ★ CONSTRUA ARENAS ★ QUEBRE OS AMIGOS ★ FECHE O LITORAL ★ BRASILEIRÃO IMOBILIÁRIO ★ COMPRE CLUBES ★ CONSTRUA ARENAS ★ QUEBRE OS AMIGOS ★ FECHE O LITORAL ★ BRASILEIRÃO IMOBILIÁRIO ★ COMPRE CLUBES ★ CONSTRUA ARENAS ★ QUEBRE OS AMIGOS ★ FECHE O LITORAL ★ BRASILEIRÃO IMOBILIÁRIO ★ COMPRE CLUBES ★ CONSTRUA ARENAS ★ QUEBRE OS AMIGOS ★ FECHE O LITORAL ★ BRASILEIRÃO IMOBILIÁRIO ★ COMPRE CLUBES ★ CONSTRUA ARENAS ★ QUEBRE OS AMIGOS ★ FECHE O LITORAL ★ ";--wm:"IMOBILIÁRIO"}
+/* ==== TEMA DO JOGO ==== */
+/* Brasileirão Imobiliário: tabuleiro de papelão, cartas impressas, carimbo (padrão: claro) */
+:root{--display:"Archivo Black","Anton",sans-serif;--num:"Archivo Black","Big Shoulders Display",sans-serif;--paper:#241c14;--panel:#30261b;--panel2:#3b2f22;--ink:#f3e9d2;--edge:rgba(243,233,210,.16);--acc:#e0303f;--acc2:#2fae63;--on-acc:#fff;--hard:#0d0a06}
+html.light{--paper:#efe4c8;--panel:#fffdf5;--panel2:#f7efd9;--ink:#1d2a44;--muted:#5a5f70;--edge:#1d2a44;--acc:#c8102e;--acc2:#00843d;--on-acc:#fff;--hard:#1d2a44}
+body{background:radial-gradient(rgba(243,233,210,.05) 1px,transparent 1.3px) 0 0/8px 8px,radial-gradient(rgba(243,233,210,.035) 1px,transparent 1.3px) 4px 4px/13px 13px,var(--paper)!important}
+html.light body{background:radial-gradient(rgba(120,90,40,.11) 1px,transparent 1.3px) 0 0/7px 7px,radial-gradient(rgba(120,90,40,.07) 1px,transparent 1.3px) 3px 3px/13px 13px,#efe4c8!important}
+h1,h2,h3{text-transform:none!important;letter-spacing:-.01em!important}
+.top,header.top{border-bottom:3px double var(--edge)!important}
+html.light .top,html.light header.top{background:rgba(239,228,200,.95)!important}
+.card{border:2px solid var(--edge)!important;border-radius:8px!important;box-shadow:5px 5px 0 var(--hard)!important;background:var(--panel)!important}
+html.light .card{border-color:#1d2a44!important;box-shadow:5px 5px 0 #1d2a44!important}
+.btn{border-radius:6px!important;border-width:2px!important;box-shadow:3px 3px 0 var(--hard)!important}
+.btn.gold{border-color:var(--hard)!important;box-shadow:4px 4px 0 var(--hard)!important;font-family:var(--num)!important;letter-spacing:.02em}
+.btn:active:not(:disabled){transform:translate(3px,3px)!important;box-shadow:0 0 0 var(--hard)!important}
+.kick,.eyebrow{font-family:"Special Elite",monospace!important;letter-spacing:.08em!important;font-weight:400!important;background:transparent!important;color:var(--acc)!important;border:2px solid var(--acc);padding:4px 8px!important;transform:rotate(-2deg);-webkit-mask:none!important}
+.pill,.chip{border-radius:4px!important}
+.gcard.mkt{background:#fffdf5!important;color:#1d2a44!important;border:2px solid #1d2a44!important;box-shadow:6px 6px 0 #1d2a44!important}
+/* ==== /TEMA ==== */
