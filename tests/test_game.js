@@ -16,7 +16,7 @@ const R = n => Math.floor(Math.random() * n);
 const stats = { fim: {}, turnos: 0, pen: 0, auc: 0, trade: 0, out: 0 };
 function game(n, settings) {
   let t = 1e12;
-  const S = E.newGame("ABCD", "p0", "Ana"); for (let i = 1; i < n; i++) E.applyAction(S, { t: "join", name: "J" + i }, "p" + i, t);
+  const S = E.newGame("ABCD", "p0", "Ana"); global.__S = S; for (let i = 1; i < n; i++) E.applyAction(S, { t: "join", name: "J" + i }, "p" + i, t);
   const h = (a, pid) => E.applyAction(S, a, pid, t);
   Object.entries(settings || {}).forEach(([k, v]) => h({ t: "set", k, v }, "p0"));
   ok(h({ t: "start" }, "p0"), "start");

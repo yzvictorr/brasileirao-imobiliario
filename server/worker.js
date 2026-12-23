@@ -504,7 +504,7 @@ function applyAction(S, a, pid, t) {
   const p = P(S, pid);
   if (a.t === "join") { if (S.phase !== "lobby") return false; return addPlayer(S, pid, a.name); }
   if (a.t === "chat") { const txt = cleanTxt(a.txt, 200); if (!txt) return false; const n = p ? p.name : "Visitante"; S.chat.push({ n, c: p ? p.color : "#8d9bb4", txt, t }); if (S.chat.length > 60) S.chat.splice(0, S.chat.length - 60); return true; }
-  if (a.t === "avatar") { if (!p) return false; p.av = cleanTxt(a.av, 4); return true; }
+  if (a.t === "avatar") { if (!p) return false; p.av = cleanTxt(a.av, 7); return true; }
   if (!p) return false;
   const host = pid === S.hostPid;
 
