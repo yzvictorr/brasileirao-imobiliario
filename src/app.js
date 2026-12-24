@@ -318,7 +318,7 @@ function setApp(html, root) {
   if (!walk(root, tmp)) root.innerHTML = html;
 }
 
-const PAWN_COLORS = ["#f7c948", "#3fa9f5", "#ff4d61", "#19c37d", "#a98bff", "#ff8a3d", "#2fe0c0", "#ff9ecb"];
+const PAWN_COLORS = ["#f7c948", "#3fa9f5", "#ff4d61", "#19c37d", "#a98bff", "#ff8a3d", "#2fe0c0", "#ff9ecb", "#ffffff", "#8d99ae", "#1e6bd6", "#9be15d", "#e056fd", "#ffd6a5", "#b5651d", "#00bbf9"];
 const LITS_I = [5, 15, 25, 35], UTILS_I = [12, 28];
 let S = null;
 // modo streamer: esconde o código da sala na tela
@@ -380,7 +380,7 @@ function onSrv(m) {
   if (m.t === "S") {
     const prev = S; S = m.S; if (S.now) NET.off = S.now - Date.now();
     NET.queue = NET.queue.filter(it => it.s > (S.seq || 0));
-    if (S.phase === "lobby" && !me() && !NET.joined && S.players.length < 8) { NET.joined = true; act({ t: "join", name: UI.name }); }
+    if (S.phase === "lobby" && !me() && !NET.joined && S.players.length < 16) { NET.joined = true; act({ t: "join", name: UI.name }); }
     if (me() && store("bi_av") && (me().av || "") !== store("bi_av")) act({ t: "avatar", av: store("bi_av") });
     if (prev && prev.phase !== S.phase) { window.scrollTo(0, 0); UI.sq = null; UI.tr = null; }
     if (S.phase === "lobby") NET.joined = !!me() || NET.joined;
@@ -506,10 +506,11 @@ function placeTokens() {
     const at = UI.tp[p.pid] != null ? UI.tp[p.pid] : p.pos, g = groups[at], k = g.indexOf(p.pid), n = g.length;
     let [x, y] = sqXY(at);
     if (at === 10 && p.jail) { x -= 1.6; y -= 1.6; } else if (at === 10) { x += 2.4; y += 2.4; }
-    const spread = n > 1 ? 1.9 : 0, cols = Math.min(n, 4), row = Math.floor(k / 4), col = k % 4, rows = Math.ceil(n / 4);
+    const spread = n > 8 ? 1.5 : n > 1 ? 1.9 : 0, cols = Math.min(n, 4), row = Math.floor(k / 4), col = k % 4, rows = Math.ceil(n / 4);
     x += (col - (cols - 1) / 2) * spread; y += (row - (rows - 1) / 2) * spread * 1.2;
     el.style.left = x + "%"; el.style.top = y + "%"; el.style.setProperty("--c", p.color);
     if (el.dataset.c !== p.color + (p.av || "")) { el.dataset.c = p.color + (p.av || ""); el.innerHTML = pawnSVG(p) + `<span class="tav">${AV(p)}</span>`; }
+    el.classList.toggle("crowd", n > 4 && n <= 8); el.classList.toggle("crowd2", n > 8);
     el.classList.toggle("turn", !!T() && T().pid === p.pid); el.classList.toggle("me", p.pid === MYPID); el.classList.toggle("jailed", !!p.jail);
   });
   L.querySelectorAll(".tok").forEach(el => { if (!seen.has(el.dataset.p)) el.remove(); });
@@ -789,7 +790,7 @@ function topBar() {
     ${S ? `<button class="btn sm ${UI.leaveAsk ? "red" : "ghost"} icb" data-a="leave" title="Sair da sala">${ic("exit")}${UI.leaveAsk ? " Sair mesmo?" : mob ? "" : " Sair"}</button>` : ""}</div></header>`;
 }
 function room() {
-  const spect = !me() ? `<div class="flash" style="margin-top:14px">👀 ${S.phase === "lobby" ? (S.players.length >= 8 ? "Sala cheia (8 jogadores). Você está assistindo." : "Entrando na sala...") : "A partida já começou: você está assistindo."}</div>` : "";
+  const spect = !me() ? `<div class="flash" style="margin-top:14px">👀 ${S.phase === "lobby" ? (S.players.length >= 16 ? "Sala cheia (16 jogadores). Você está assistindo." : "Entrando na sala...") : "A partida já começou: você está assistindo."}</div>` : "";
   if (S.phase === "lobby") return spect + lobbyView();
   if (S.phase === "final") return spect + finalView();
   if (isMobile()) {
@@ -836,7 +837,7 @@ function homeView() {
     <div>${ic("swap")}<b>Negociações (opcional)</b><span>Se a sala ligar, dá para trocar clubes e dinheiro. Troca que dá a vitória na hora não vale.</span></div></div>
   ${UI.invite ? `<div class="flash invite" style="margin-top:18px">${ico("casa")} Você foi convidado para a sala <b>${codeTxt(UI.invite)}</b>. Coloque seu nome e clique em <b>Entrar</b>.</div>` : ""}
   <div class="card col play" id="jogar" style="margin-top:22px">
-    <div class="row"><span class="pi">${ico("grupo")}</span><div><h3>Jogar online</h3><span class="muted small">Crie uma sala e mande o link. De 2 a 8 jogadores, cada um no seu celular.</span></div></div>
+    <div class="row"><span class="pi">${ico("grupo")}</span><div><h3>Jogar online</h3><span class="muted small">Crie uma sala e mande o link. De 2 a 16 jogadores, cada um no seu celular.</span></div></div>
     <div class="grid2"><label class="f" for="nm">Seu nome<input type="text" id="nm" maxlength="16" value="${esc(UI.name)}" placeholder="Ex.: Igão" autocomplete="off"></label>
     <div class="f">Sua camisa${kitPicker(store("bi_av"), UI.name)}</div></div>
     ${window.CG_SERVER ? `<div class="row"><button class="btn gold big" data-a="create">Criar sala</button><span class="muted small">ou</span><input type="${UI.streamer ? "password" : "text"}" id="code" maxlength="4" placeholder="Código" value="${esc(UI.invite)}" style="max-width:130px;text-transform:uppercase" autocomplete="off"><button class="btn big" data-a="join">Entrar</button></div>
@@ -871,7 +872,7 @@ function lobbyView() {
       <div class="howwin"><b>Como ganhar nesta sala:</b> ${[st.inst ? "fechar os 4 clubes do Litoral, uma linha inteira do tabuleiro ou 3 estados" : "", st.mins ? `ter ${st.crit === "patrimonio" ? "o maior patrimônio" : "mais dinheiro"} quando acabar o tempo (${st.mins >= 60 ? (st.mins / 60).toString().replace(".", ",") + " h" : st.mins + " min"})` : "", "ser o último que não faliu"].filter(Boolean).join("; ou ")}.</div></div>
     <div class="card col"><h3>Os estados</h3><div class="states sm">${GROUPS.map(g => `<div class="st2" style="--g:${g.color}"><b>${esc(g.name)}</b><div>${gIdx(g.id).map(i => `<span>${crest(BOARD[i], "xs")}${esc(BOARD[i].n)}</span>`).join("")}</div></div>`).join("")}</div></div>
   </div><div class="col">
-    <div class="card col"><div class="row"><h3>Jogadores</h3><span class="pill">${S.players.length}/8</span></div>
+    <div class="card col"><div class="row"><h3>Jogadores</h3><span class="pill">${S.players.length}/16</span></div>
       <div class="people">${S.players.map(p => `<div class="${online(p.pid) ? "" : "off"}"><span class="pawn" style="--c:${p.color}">${AV(p)}</span><b>${esc(p.name)}</b>${p.pid === S.hostPid ? " 👑" : ""}${p.pid === MYPID ? `<span class="pill you">você</span>` : ""}<span class="spacer"></span>${h && p.pid !== MYPID ? `<button class="btn sm ghost" data-a="kick" data-k="${p.pid}" title="Tirar da sala">✕</button>` : ""}</div>`).join("")}</div>
       ${me() ? `<div class="f">Cor do seu peão<div class="colors">${PAWN_COLORS.map(c => { const taken = S.players.some(p => p.color === c && p.pid !== MYPID); return `<button style="--c:${c}" class="${me().color === c ? "on" : ""}" data-a="color" data-k="${c}" ${taken ? "disabled" : ""}></button>`; }).join("")}</div></div>
       <div class="row"><input type="text" id="rn" maxlength="16" value="${esc(me().name)}" style="flex:1" autocomplete="off"><button class="btn sm" data-a="rename">Trocar nome</button></div>` : ""}
@@ -1428,7 +1429,7 @@ function shTrophy(c, x, y, s) {
 /* ==== /SHOW ==== */
 
 /* ==== TUTO START ==== */
-const TUTO_CFG = {"key": "tuto1_bi", "name": "Brasileirão Imobiliário", "anchor": "[data-a=\"rules\"]", "small": ".icb", "steps": [{"i": "🏠", "t": "Crie a sala e chame a galera", "d": "Um cria a sala e manda o link. Cada amigo entra pelo <b>próprio celular</b>. De 2 a 8 jogadores."}, {"i": "🎲", "t": "Role os dados e ande", "d": "Na sua vez, role os dados e ande pelo tabuleiro. Cada <b>volta completa</b> vale R$ 200. Tirou dupla? Joga de novo."}, {"i": "🏟️", "t": "Compre clubes e estádios", "d": "Caiu numa casa sem dono? Compre. Se não quiser, ela vai a <b>leilão ao vivo</b> para a sala toda."}, {"i": "📈", "t": "Do campinho ao estádio", "d": "Caiu de novo no seu clube? Suba o nível: <b>Campinho → Bairro → Estádio → estádio de verdade</b>. O ingresso fica bem mais caro."}, {"i": "🏆", "t": "Quebre os rivais", "d": "Quem cai na sua casa paga ingresso e pode recomprar por 1,5×. Quem ficar sem dinheiro sai. O último de pé ganha."}]};
+const TUTO_CFG = {"key": "tuto1_bi", "name": "Brasileirão Imobiliário", "anchor": "[data-a=\"rules\"]", "small": ".icb", "steps": [{"i": "🏠", "t": "Crie a sala e chame a galera", "d": "Um cria a sala e manda o link. Cada amigo entra pelo <b>próprio celular</b>. De 2 a 16 jogadores."}, {"i": "🎲", "t": "Role os dados e ande", "d": "Na sua vez, role os dados e ande pelo tabuleiro. Cada <b>volta completa</b> vale R$ 200. Tirou dupla? Joga de novo."}, {"i": "🏟️", "t": "Compre clubes e estádios", "d": "Caiu numa casa sem dono? Compre. Se não quiser, ela vai a <b>leilão ao vivo</b> para a sala toda."}, {"i": "📈", "t": "Do campinho ao estádio", "d": "Caiu de novo no seu clube? Suba o nível: <b>Campinho → Bairro → Estádio → estádio de verdade</b>. O ingresso fica bem mais caro."}, {"i": "🏆", "t": "Quebre os rivais", "d": "Quem cai na sua casa paga ingresso e pode recomprar por 1,5×. Quem ficar sem dinheiro sai. O último de pé ganha."}]};
 /* ==== TUTORIAL RÁPIDO (aparece na primeira visita; botão "Tutorial" para ver de novo) ==== */
 (function () {
   const C = TUTO_CFG; let i = 0, el = null;

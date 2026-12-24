@@ -2,8 +2,8 @@
    Roda no servidor da sala (Cloudflare) e nos testes. O estado S fica só no servidor;
    cada jogador recebe view(S, pid). Precisa de dados.js carregado antes. */
 
-const COLORS = ["#f7c948", "#3fa9f5", "#ff4d61", "#19c37d", "#a98bff", "#ff8a3d", "#2fe0c0", "#ff9ecb"];
-const MAX_PLAYERS = 8;
+const COLORS = ["#f7c948", "#3fa9f5", "#ff4d61", "#19c37d", "#a98bff", "#ff8a3d", "#2fe0c0", "#ff9ecb", "#ffffff", "#8d99ae", "#1e6bd6", "#9be15d", "#e056fd", "#ffd6a5", "#b5651d", "#00bbf9"];
+const MAX_PLAYERS = 16;
 const DEF = { cash: 1500, inst: 1, mins: 60, crit: "dinheiro", tTurn: 60, bicho: 1, leilao: 1, troca: 0, ev: 1 };
 const END_MS = 2600; // depois da jogada, a vez passa sozinha
 const JAIL = 10, JAIL_FEE = 50;

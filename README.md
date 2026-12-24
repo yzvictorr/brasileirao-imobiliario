@@ -1,6 +1,6 @@
 # Brasileirão Imobiliário 🏟️
 
-O clássico jogo de tabuleiro de comprar e construir, com a cara do futebol brasileiro. Online, com os amigos, cada um no próprio celular. De 2 a 8 jogadores por sala.
+O clássico jogo de tabuleiro de comprar e construir, com a cara do futebol brasileiro. Online, com os amigos, cada um no próprio celular. De 2 a 16 jogadores por sala.
 
 🌐 **Jogar:** https://brasileirao-imobiliario.vercel.app
 
