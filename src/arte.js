@@ -48,7 +48,7 @@ function stadium(lvl, a, b, cls, shape) {
       <rect x="28" y="33" width="64" height="21" fill="none" stroke="#fff" stroke-width=".8" opacity=".85"/><path d="M60 33v21" stroke="#fff" stroke-width=".8" opacity=".85"/><ellipse cx="60" cy="43.5" rx="5" ry="4" fill="none" stroke="#fff" stroke-width=".8"/>
       <rect x="2" y="13" width="116" height="60" rx="12" fill="none" stroke="rgba(230,240,255,.6)" stroke-width="4"/>
       <rect class="st-led" x="2" y="13" width="116" height="60" rx="12" fill="none" stroke="#ffd42a" stroke-width="1.3" stroke-dasharray="3 5"/>
-      <rect x="47" y="1" width="26" height="11" rx="1.5" fill="#0b1426" stroke="#e9edf5" stroke-width=".8"/><text class="st-tw" x="60" y="9" font-size="6.5" text-anchor="middle" fill="#ffd42a" font-family="Arial" font-weight="900">⚽ 4×0</text>
+      <rect x="47" y="1" width="26" height="11" rx="1.5" fill="#0b1426" stroke="#e9edf5" stroke-width=".8"/><text class="st-tw" x="60" y="9" font-size="6.5" text-anchor="middle" fill="#ffd42a" font-family="Arial" font-weight="900">4×0</text>
       <path d="M60 -9l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="#ffd42a" stroke="#b3800f" stroke-width=".6" class="st-star"/>`;
   } else { // Arena Monumental: anel completo, cobertura com LED, telão, canhões de luz e fogos
     const beams = `<g class="st-beam" style="transform-origin:22px 8px"><polygon points="22,8 4,-30 14,-32" fill="rgba(255,246,200,.18)"/></g><g class="st-beam r" style="transform-origin:98px 8px"><polygon points="98,8 116,-30 106,-32" fill="rgba(255,246,200,.18)"/></g>`;
@@ -62,7 +62,7 @@ function stadium(lvl, a, b, cls, shape) {
       <ellipse cx="60" cy="48" rx="31" ry="10.5" fill="none" stroke="#fff" stroke-width=".8" opacity=".85"/><path d="M60 37.5v21" stroke="#fff" stroke-width=".8" opacity=".85"/><ellipse cx="60" cy="48" rx="5" ry="2.4" fill="none" stroke="#fff" stroke-width=".8"/>
       <ellipse cx="60" cy="44" rx="60" ry="29" fill="none" stroke="rgba(230,240,255,.55)" stroke-width="4"/>
       <ellipse class="st-led" cx="60" cy="44" rx="60" ry="29" fill="none" stroke="#ffd42a" stroke-width="1.3" stroke-dasharray="3 5"/>
-      <rect x="48" y="4" width="24" height="11" rx="1.5" fill="#0b1426" stroke="#e9edf5" stroke-width=".8"/><text class="st-tw" x="60" y="12" font-size="6.5" text-anchor="middle" fill="#ffd42a" font-family="Arial" font-weight="900">⚽ 4×0</text>
+      <rect x="48" y="4" width="24" height="11" rx="1.5" fill="#0b1426" stroke="#e9edf5" stroke-width=".8"/><text class="st-tw" x="60" y="12" font-size="6.5" text-anchor="middle" fill="#ffd42a" font-family="Arial" font-weight="900">4×0</text>
       <path d="M60 -8l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="#ffd42a" stroke="#b3800f" stroke-width=".6" class="st-star"/>`;
   }
   return `<svg class="stad lv${lvl} ${cls || ""}" viewBox="0 -6 120 84" aria-hidden="true" preserveAspectRatio="xMidYMid meet">${svg}</svg>`;
@@ -183,7 +183,7 @@ function realStadium(name, a, b, cls) {
       if (f.kind === "colonial") { const bx = 36, bw = 48; o += `<rect x="${bx}" y="${oy1 - 2}" width="${bw}" height="9" fill="#f6f1e4" stroke="#c9bfa6" stroke-width=".5"/><path d="M${bx - 2} ${oy1 - 2}h${bw + 4}l-3 -3H${bx + 1}z" fill="#b5502f"/>${[0, 1, 2, 3, 4, 5, 6].map(i => `<path d="M${bx + 4 + i * 6.6} ${oy1 + 6}v-4a2 2 0 0 1 4 0v4z" fill="#3a4766"/>`).join("")}<circle cx="60" cy="${oy1 - 6.5}" r="3.6" fill="#f6f1e4" stroke="#c9bfa6" stroke-width=".4"/>` + cross(60, oy1 - 6.5, 3); }
       if (f.kind === "glass") o += `<rect x="${x0}" y="${y}" width="${w}" height="4" fill="#8cc4e6"/>${Array.from({ length: 10 }, (_, i) => `<path d="M${x0 + 3 + i * w / 10} ${y + 4}l3 -4" stroke="rgba(255,255,255,.7)" stroke-width="1"/>`).join("")}`;
       if (f.kind === "led") o += `<rect x="${x0}" y="${y}" width="${w}" height="3.6" fill="${shade(ext, .55)}"/><rect class="st-led" x="${x0 + 1}" y="${y + 1.3}" width="${w - 2}" height="1" fill="none" stroke="${/^#(0|1|2)/i.test(a) ? b : a}" stroke-width="1.2" stroke-dasharray="4 2.5"/>`;
-      if (f.kind === "screen") o += `<rect x="${x0 + 2}" y="${y}" width="${w - 4}" height="5" rx=".8" fill="#0b1426" stroke="#e9edf5" stroke-width=".4"/><text class="st-tw" x="60" y="${y + 3.9}" font-size="3.8" text-anchor="middle" fill="#ffd42a" font-family="Arial" font-weight="900">⚽ GOOOOOL ⚽</text>`;
+      if (f.kind === "screen") o += `<rect x="${x0 + 2}" y="${y}" width="${w - 4}" height="5" rx=".8" fill="#0b1426" stroke="#e9edf5" stroke-width=".4"/><text class="st-tw" x="60" y="${y + 3.9}" font-size="3.8" text-anchor="middle" fill="#ffd42a" font-family="Arial" font-weight="900">GOOOOOL ⚽</text>`;
       if (f.kind === "stripes") o += Array.from({ length: 22 }, (_, i) => `<rect x="${x0 + i * w / 22}" y="${y}" width="${w / 44}" height="4" fill="${i % 2 ? "#151515" : "#ffffff"}"/>`).join("") + `<rect x="${x0}" y="${y}" width="${w}" height="4" fill="none" stroke="#151515" stroke-width=".4"/>`;
       return o; };
     g += facade(sp.facade) + facade(sp.facade2);
