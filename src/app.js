@@ -319,7 +319,7 @@ function setApp(html, root) {
 }
 
 const PAWN_COLORS = ["#f7c948", "#3fa9f5", "#ff4d61", "#19c37d", "#a98bff", "#ff8a3d", "#2fe0c0", "#ff9ecb", "#ffffff", "#8d99ae", "#1e6bd6", "#9be15d", "#e056fd", "#ffd6a5", "#b5651d", "#00bbf9"];
-const LITS_I = [5, 15, 25, 35], UTILS_I = [12, 28];
+// casas do Litoral e de patrocínio do tabuleiro da sala (useBoard muda LITS e UTILS)
 let S = null;
 // modo streamer: esconde o código da sala na tela
 function codeTxt(c) { return UI.streamer ? "••••" : esc(c); }
@@ -343,12 +343,12 @@ function seg(key, cur, opts, dis) { return `<div class="seg">${opts.map(([v, t])
 function ownerOf(i) { const o = S.own[i]; return o ? o.pid : null; }
 function myProps(pid) { return Object.keys(S.own).map(Number).filter(i => S.own[i].pid === pid).sort((a, b) => a - b); }
 function gIdx(g) { return BOARD.map((b, i) => b.k === "club" && b.g === g ? i : -1).filter(i => i >= 0); }
-function ownsG(pid, g) { return gIdx(g).every(i => ownerOf(i) === pid); }
+function ownsG(pid, g) { const l = gIdx(g); return l.length > 0 && l.every(i => ownerOf(i) === pid); }
 function isBuy(i) { const k = BOARD[i].k; return k === "club" || k === "lit" || k === "util"; }
 function patr(p) { return p.money + myProps(p.pid).reduce((t, i) => t + (S.own[i].inv || BOARD[i].price), 0); }
 function T() { return S && S.turn; }
 function myTurn() { return !!T() && T().pid === MYPID; }
-function sideOf(i) { return i % 10 === 0 ? "c" : ["b", "l", "t", "r"][Math.floor(i / 10)]; }
+function sideOf(i) { return i % SIDE === 0 ? "c" : ["b", "l", "t", "r"][Math.floor(i / SIDE)]; }
 function r5(x) { return Math.round(x / 5) * 5; }
 function clubRent(b, lvl, full) { return r5(b.price * RENT_MULT[lvl] * (b.big ? 1.25 : 1) * (full ? 2 : 1)); }
 function takeCostC(i) { return r5((S.own[i].inv || BOARD[i].price) * TAKEOVER); }
@@ -356,7 +356,7 @@ function upCostC(i, l) { return r5(BOARD[i].price * UP_MULT[l]); }
 function rentNow(i) {
   const b = BOARD[i], o = S.own[i]; if (!o) return 0;
   if (b.k === "club") return clubRent(b, o.lvl || 1, ownsG(o.pid, b.g));
-  if (b.k === "lit") return LIT_RENT[LITS_I.filter(j => ownerOf(j) === o.pid).length - 1];
+  if (b.k === "lit") return LIT_RENT[LITS.filter(j => ownerOf(j) === o.pid).length - 1];
   return null;
 }
 
@@ -378,7 +378,7 @@ function onSrv(m) {
   if (m.t === "nf") { UI.err = "Sala não encontrada. Confira o código."; leaveRoom(); return; }
   if (m.t === "taken") { UI.err = "Esse código já está em uso. Tente de novo."; leaveRoom(); return; }
   if (m.t === "S") {
-    const prev = S; S = m.S; if (S.now) NET.off = S.now - Date.now();
+    const prev = S; S = m.S; useBoard(S); if (S.now) NET.off = S.now - Date.now();
     NET.queue = NET.queue.filter(it => it.s > (S.seq || 0));
     if (S.phase === "lobby" && !me() && !NET.joined && S.players.length < 16) { NET.joined = true; act({ t: "join", name: UI.name }); }
     if (me() && store("bi_av") && (me().av || "") !== store("bi_av")) act({ t: "avatar", av: store("bi_av") });
@@ -442,9 +442,9 @@ function hasArt(b) { return b.k === "club" || b.k === "lit"; }
 function sqIcon(b) { return { lit: "stadium", util: b.s === "PAT" ? "handshake" : "shirt", var: "var", mkt: "bag", tax: "coin", jail: "gavel", park: "bus", gojail: "card", go: "go" }[b.k]; }
 
 /* ---------- tabuleiro ---------- */
-const CORNER = 1.55, UNITS = CORNER * 2 + 9;
-function rc(i) { if (i <= 10) return [11, 11 - i]; if (i <= 20) return [11 - (i - 10), 1]; if (i <= 30) return [1, i - 19]; return [i - 29, 11]; }
-function trackCenter(k) { return k === 1 ? CORNER / 2 : k === 11 ? UNITS - CORNER / 2 : CORNER + (k - 2) + 0.5; }
+const CORNER = 1.55; let UNITS = CORNER * 2 + 9;
+function rc(i) { const n = SIDE, L = n + 1; if (i <= n) return [L, L - i]; if (i <= 2 * n) return [L - (i - n), 1]; if (i <= 3 * n) return [1, i - 2 * n + 1]; return [i - 3 * n + 1, L]; }
+function trackCenter(k) { UNITS = CORNER * 2 + (SIDE - 1); return k === 1 ? CORNER / 2 : k === SIDE + 1 ? UNITS - CORNER / 2 : CORNER + (k - 2) + 0.5; }
 function sqXY(i) { const [r, c] = rc(i); return [trackCenter(c) / UNITS * 100, trackCenter(r) / UNITS * 100]; }
 function square(i) {
   const b = BOARD[i], o = S && S.own[i], sd = sideOf(i), th = T(), here = th && S.players.some(p => !p.out && p.pos === i);
@@ -459,17 +459,17 @@ function square(i) {
     if (b.k === "park") inner = `<div class="cn park">${ic("bus")}<b>Concentração</b><small>${S && S.settings.bicho ? `Bicho: <em class="num">${fm(S.pot || 0)}</em>` : "Descanso"}</small></div>`;
     if (b.k === "gojail") inner = `<div class="cn gojail"><span class="redcard"></span><b>Expulso!</b><small>Vá para o STJD</small></div>`;
   } else if (hasArt(b)) {
-    inner = `<span class="band"></span><span class="art">${crest(b, "sm")}${o ? artOf(i, o.lvl) : `<span class="sale">${b.big ? "<i>★</i>" : ""}${fm(b.price)}</span>`}</span><div class="body"><span class="nm">${esc(b.n)}</span>${o ? `<span class="pr num">${fm(rentNow(i))}</span>` : ""}</div>${o && b.k === "club" ? `<i class="lvb l${o.lvl}" title="${esc(stName(i, o.lvl))}">N${o.lvl}</i>` : ""}${o && o.lvl >= 4 ? `<i class="lk">🔒</i>` : ""}`;
+    inner = `<span class="band"></span><span class="art">${crest(b, "sm")}${o ? artOf(i, o.lvl) : `<span class="sale">${b.big ? "<i>★</i>" : ""}${fm(b.price)}</span>`}</span><div class="body"><span class="nm">${esc(SIDE > 10 && b.s ? b.s : b.n)}</span>${o ? `<span class="pr num">${fm(rentNow(i))}</span>` : ""}</div>${o && b.k === "club" ? `<i class="lvb l${o.lvl}" title="${esc(stName(i, o.lvl))}">N${o.lvl}</i>` : ""}${o && o.lvl >= 4 ? `<i class="lk">🔒</i>` : ""}`;
   } else {
-    const lab = { lit: b.n, util: b.n, var: "VAR", mkt: "Mercado da Bola", tax: b.n }[b.k];
-    inner = `<div class="body">${ic(sqIcon(b), "sqi")}<span class="nm">${esc(lab)}</span>${b.price ? `<span class="pr num">${o ? (b.k === "lit" ? fm(rentNow(i)) : "dados ×" + (UTILS_I.filter(j => ownerOf(j) === o.pid).length === 2 ? 10 : 4)) : fm(b.price)}</span>` : b.amt ? `<span class="pr num">−${fm(b.amt)}</span>` : ""}</div>`;
+    const big = SIDE > 10, lab = { lit: big ? b.s : b.n, util: big ? (b.s === "PAT" ? "Patrocínio" : "Material") : b.n, var: "VAR", mkt: big ? "Mercado" : "Mercado da Bola", tax: big ? (b.amt >= 200 ? "Fair Play" : "Multa") : b.n }[b.k];
+    inner = `<div class="body">${ic(sqIcon(b), "sqi")}<span class="nm">${esc(lab)}</span>${b.price ? `<span class="pr num">${o ? (b.k === "lit" ? fm(rentNow(i)) : "dados ×" + (UTILS.filter(j => ownerOf(j) === o.pid).length === 2 ? 10 : 4)) : fm(b.price)}</span>` : b.amt ? `<span class="pr num">−${fm(b.amt)}</span>` : ""}</div>`;
   }
   return `<button class="${cls}" style="${style}" data-a="sq" data-i="${i}" aria-label="${esc(b.n)}">${inner}${owner ? `<i class="own" title="${esc(owner.name)}"><b>${AV(owner)}</b></i>` : ""}</button>`;
 }
 function hlSq(i) { return UI.tr && (UI.tr.give.includes(i) || UI.tr.get.includes(i)); }
 function boardHTML() {
   const th = T(), busy = th && (["buy", "auction", "card", "pickpen"].includes(th.step) || (th.pid === MYPID && me() && me().money < 0));
-  return `<div class="boardwrap"><div class="board" id="board">${BOARD.map((b, i) => square(i)).join("")}<div class="center ${busy ? "busy" : ""}">${centerHTML()}</div></div></div>`;
+  return `<div class="boardwrap ${SIDE > 10 ? "big" : ""}"><div class="board ${SIDE > 10 ? "big" : ""}" id="board" style="--side:${SIDE - 1}">${BOARD.map((b, i) => square(i)).join("")}<div class="center ${busy ? "busy" : ""}">${centerHTML()}</div></div></div>`;
 }
 
 /* ---------- peões (camada que não é redesenhada) ---------- */
@@ -671,7 +671,7 @@ function penResultModal() {
 function playersPanel(bare) {
   const ord = (S.order || []).map(pl).filter(p => p.pid);
   const live = ord.length ? ord : S.players;
-  return `<div class="${bare ? "" : "card "}col plist">${bare ? "" : `<div class="row"><h3 class="icb">${ic("users")} Jogadores</h3></div>`}${live.map(p => {
+  return `<div class="${bare ? "" : "card "}col plist ${live.length > 8 ? "dense" : ""}">${bare ? "" : `<div class="row"><h3 class="icb">${ic("users")} Jogadores</h3></div>`}${live.map(p => {
     const props = myProps(p.pid), full = GROUPS.filter(g => ownsG(p.pid, g.id));
     return `<button class="prow ${T() && T().pid === p.pid ? "turn" : ""} ${p.out ? "out" : ""} ${online(p.pid) ? "" : "off"} ${p.pid === MYPID ? "mine" : ""}" style="--c:${p.color}" data-a="who" data-k="${p.pid}">
       <span class="pava">${AV(p)}</span><span class="pinfo"><b>${esc(p.name)}${p.pid === MYPID ? ` <em>você</em>` : ""}</b><small>${p.out ? "Faliu" : `${props.length} ${plural(props.length, "propriedade", "propriedades")}`}${p.jail ? " · 🟥 STJD" : ""}${p.free ? " · 📄×" + p.free : ""}${!online(p.pid) && !p.out ? " · offline" : ""}</small>
@@ -681,8 +681,8 @@ function playersPanel(bare) {
 }
 function winTracker(pid) {
   if (!S.settings.inst) return "";
-  const lit = LITS_I.filter(i => ownerOf(i) === pid).length, full = GROUPS.filter(g => ownsG(pid, g.id)).length;
-  const sides = [0, 1, 2, 3].map(s => { const sq = []; for (let i = s * 10 + 1; i < s * 10 + 10; i++) if (isBuy(i)) sq.push(i); return [sq.filter(i => ownerOf(i) === pid).length, sq.length]; }).sort((a, b) => b[0] / b[1] - a[0] / a[1])[0];
+  const lit = LITS.filter(i => ownerOf(i) === pid).length, full = GROUPS.filter(g => ownsG(pid, g.id)).length;
+  const sides = [0, 1, 2, 3].map(s => { const sq = []; for (let i = s * SIDE + 1; i < s * SIDE + SIDE; i++) if (isBuy(i)) sq.push(i); return [sq.filter(i => ownerOf(i) === pid).length, sq.length]; }).sort((a, b) => b[0] / b[1] - a[0] / a[1])[0];
   const bar = (n, m, lab) => `<div class="wt"><span>${lab}</span><div class="wbar"><i style="width:${n / m * 100}%"></i></div><b class="num">${n}/${m}</b></div>`;
   return `<div class="wtrack"><span class="small muted">Caminho para a vitória</span>${bar(lit, 4, "Clubes do Litoral")}${bar(full, 3, "Estados completos")}${bar(sides[0], sides[1], "Melhor linha")}</div>`;
 }
@@ -704,7 +704,7 @@ function clubLine(i, mine) {
   const b = BOARD[i], o = S.own[i], my = me(), acts = mine && my && my.money < 0 ? clubActs(i, mine) : "";
   const r = rentNow(i);
   const info = o.lvl >= 4 || b.k === "lit" ? "🔒 protegido" : `recompra ${fm(takeCostC(i))}`;
-  return `<div class="cline"><button class="clb" data-a="sq" data-i="${i}">${hasArt(b) ? `<span class="mst">${artOf(i, o.lvl)}</span>` : `<span class="mst ico">${ic(sqIcon(b), "sqi")}</span>`}<span class="cn2"><b>${hasArt(b) ? crest(b, "xs") + " " : ""}${esc(b.n)}${b.big ? ` <em class="bigs">★</em>` : ""}</b><small>${b.k === "club" ? stName(i, o.lvl) + " · " : b.k === "lit" ? esc(b.st) + " · " : ""}${r != null ? "ingresso " + fm(r) : "dados × " + (UTILS_I.filter(j => ownerOf(j) === o.pid).length === 2 ? 10 : 4)} · ${info}</small></span></button>${acts ? `<div class="cacts">${acts}</div>` : ""}</div>`;
+  return `<div class="cline"><button class="clb" data-a="sq" data-i="${i}">${hasArt(b) ? `<span class="mst">${artOf(i, o.lvl)}</span>` : `<span class="mst ico">${ic(sqIcon(b), "sqi")}</span>`}<span class="cn2"><b>${hasArt(b) ? crest(b, "xs") + " " : ""}${esc(b.n)}${b.big ? ` <em class="bigs">★</em>` : ""}</b><small>${b.k === "club" ? stName(i, o.lvl) + " · " : b.k === "lit" ? esc(b.st) + " · " : ""}${r != null ? "ingresso " + fm(r) : "dados × " + (UTILS.filter(j => ownerOf(j) === o.pid).length === 2 ? 10 : 4)} · ${info}</small></span></button>${acts ? `<div class="cacts">${acts}</div>` : ""}</div>`;
 }
 function tradePanel() {
   const my = me(); if (!my || my.out) return `<div class="empty">Só quem está jogando pode negociar.</div>`;
@@ -754,7 +754,7 @@ function deedModal() {
       <div class="dfoot">${o ? (o.lvl >= 4 ? `<span>🔒 ${esc(b.st)}: <b>ninguém pode recomprar</b></span>` : `<span>Recompra agora <b class="num">${fm(takeCostC(i))}</b></span>`) : `<span>Preço <b class="num">${fm(b.price)}</b></span>`}<span>Investido <b class="num">${fm(o ? o.inv || b.price : 0)}</b></span></div>
       <p class="small muted">Para subir de nível, o dono precisa cair de novo aqui. Quem cair na casa de outro paga o ingresso e pode recomprar por 1,5× o valor investido (menos no último nível, o ${esc(b.st)}). Completar ${esc(g.name)} dobra o ingresso de todos os clubes do estado.</p></div>`;
   } else if (b.k === "lit") {
-    body = `<div class="deed lit" style="--g:${LIT_COLOR}"><div class="dhead">${crest(b, "lg")}<div><small>Litoral · ${esc(b.city)} · ${esc(b.st)}</small><h2>${esc(b.n)}</h2></div></div><div class="dart">${beach(b.a, b.b)}</div><table class="rtab">${LIT_RENT.map((r, k) => `<tr class="${o && LITS_I.filter(j => ownerOf(j) === o.pid).length === k + 1 ? "on" : ""}"><td>Com ${k + 1} ${plural(k + 1, "clube", "clubes")} do Litoral</td><td class="num">${fm(r)}</td></tr>`).join("")}</table>
+    body = `<div class="deed lit" style="--g:${LIT_COLOR}"><div class="dhead">${crest(b, "lg")}<div><small>Litoral · ${esc(b.city)} · ${esc(b.st)}</small><h2>${esc(b.n)}</h2></div></div><div class="dart">${beach(b.a, b.b)}</div><table class="rtab">${LIT_RENT.map((r, k) => `<tr class="${o && LITS.filter(j => ownerOf(j) === o.pid).length === k + 1 ? "on" : ""}"><td>Com ${k + 1} ${plural(k + 1, "clube", "clubes")} do Litoral</td><td class="num">${fm(r)}</td></tr>`).join("")}</table>
       <div class="dfoot"><span>Preço <b class="num">${fm(b.price)}</b></span><span>🔒 Não pode ser recomprado</span></div><p class="small muted">Os clubes do Litoral não têm obra e não podem ser recomprados: o ingresso sobe conforme quantos deles o dono tem. Quem tiver os 4 (Santos, Sport, Vitória e Ceará) vence na hora.</p></div>`;
   } else if (b.k === "util") {
     body = `<div class="deed util"><div class="dhead">${ic(sqIcon(b), "dico")}<div><small>Patrocínio</small><h2>${esc(b.n)}</h2></div></div><table class="rtab"><tr><td>Com 1 patrocínio</td><td>4× os dados</td></tr><tr><td>Com os 2 patrocínios</td><td>10× os dados</td></tr></table><div class="dfoot"><span>Preço <b class="num">${fm(b.price)}</b></span>${o ? `<span>Recompra <b class="num">${fm(takeCostC(i))}</b></span>` : ""}</div></div>`;
@@ -799,7 +799,7 @@ function room() {
     const body = UI.mtab === "clubes" ? clubsPanel(UI.who) : UI.mtab === "neg" ? tradePanel() : UI.mtab === "lances" ? logPanel() + chatBox() : playersPanel(true) + `<div class="row"><button class="btn sm ghost icb" data-a="mute">${ic(UI.mute ? "mute" : "sound")} Som ${UI.mute ? "desligado" : "ligado"}</button><button class="btn sm ghost icb" data-a="copy">${ic("link")} Link da sala</button></div>`;
     return spect + (UI.mtab === "mesa" || !UI.mtab ? `<div class="fsm"><div class="fsm-top">${boardHTML()}</div><div class="fsm-bot"><div class="card col mpanel">${body}</div></div><button class="fsm-chat" data-a="chatsheet" aria-label="Abrir a resenha">${ic("chat")}</button></div>${UI.cs ? `<div class="csheet" data-a="chatsheet"><div class="csh-in" data-stop="1"><div class="row"><b>Resenha</b><span class="spacer"></span><button class="btn sm ghost" data-a="chatsheet">Fechar</button></div>${chatBox()}</div></div>` : ""}` : boardHTML()) + `<nav class="mtabs bnav">${tabs.map(([k, l, i]) => `<button class="${UI.mtab === k ? "on" : ""}" data-a="mtab" data-k="${k}">${ic(i)}<span>${l}${k === "neg" && inc ? ` <em class="nbadge">${inc}</em>` : ""}</span></button>`).join("")}</nav>${UI.mtab === "mesa" || !UI.mtab ? "" : `<div class="card col mpanel">${body}</div>`}`;
   }
-  return spect + `<div class="gamegrid"><div class="bcol">${boardHTML()}</div><aside class="col">${playersPanel()}${tabsPanel()}</aside></div>`;
+  return spect + `<div class="gamegrid ${S.players.length > 8 ? "big" : ""}"><div class="bcol">${boardHTML()}</div><aside class="col">${playersPanel()}${tabsPanel()}</aside></div>`;
 }
 
 /* ---------- início ---------- */
@@ -845,7 +845,7 @@ function homeView() {
     : `<div class="warn">O servidor das salas ainda não foi configurado nesta versão (arquivo <b>config.js</b>).</div>`}
     <div class="err">${esc(UI.err)}</div></div>
   <div class="sec"><h2>Os 8 estados e o Litoral</h2></div>
-  <div class="states">${GROUPS.map(g => `<div class="st2" style="--g:${g.color}"><b>${esc(g.name)}</b><div>${gIdx(g.id).map(i => `<span>${crest(BOARD[i], "xs")}${esc(BOARD[i].n)}</span>`).join("")}</div></div>`).join("")}<div class="st2 lit2" style="--g:#22b8cf"><b>Litoral</b><div>${BOARD.map((b, i) => b.k === "lit" ? i : -1).filter(i => i >= 0).map(i => `<span>${crest(BOARD[i], "xs")}${esc(BOARD[i].n)}</span>`).join("")}</div><small>Os 4 juntos dão a vitória na hora.</small></div></div>`;
+  <div class="states">${GROUPS.filter(g => gIdx(g.id).length).map(g => `<div class="st2" style="--g:${g.color}"><b>${esc(g.name)}</b><div>${gIdx(g.id).map(i => `<span>${crest(BOARD[i], "xs")}${esc(BOARD[i].n)}</span>`).join("")}</div></div>`).join("")}<div class="st2 lit2" style="--g:#22b8cf"><b>Litoral</b><div>${BOARD.map((b, i) => b.k === "lit" ? i : -1).filter(i => i >= 0).map(i => `<span>${crest(BOARD[i], "xs")}${esc(BOARD[i].n)}</span>`).join("")}</div><small>Os 4 juntos dão a vitória na hora.</small></div></div>`;
 }
 function miniBoard() {
   const cells = BOARD.map((b, i) => { const [r, c] = rc(i); return `<i class="mb k-${b.k}" style="grid-row:${r};grid-column:${c};${b.k === "club" ? `--g:${GROUPS[b.g].color}` : ""}"></i>`; }).join("");
@@ -859,6 +859,7 @@ function lobbyView() {
   <div class="side"><div class="col">
     <div class="card col"><div class="row"><h3>Regras da partida</h3>${h ? "" : `<span class="muted small">(o anfitrião escolhe)</span>`}</div>
       <div class="grid2">
+        <label class="f">Tabuleiro${seg("tab", st.tab || 0, [[0, "Automático"], [40, "40 casas"], [52, "52 casas"]], dis)}<small class="hint">Automático: 52 casas a partir de 9 jogadores</small></label>
         <label class="f">Dinheiro inicial${seg("cash", st.cash, [[1500, fm(1500)], [2000, fm(2000)], [2500, fm(2500)]], dis)}</label>
         <label class="f">Vitória na hora (Litoral, linha ou 3 estados)${seg("inst", st.inst, [[1, "Sim"], [0, "Não"]], dis)}</label>
         <label class="f">Duração da partida${seg("mins", st.mins, [[30, "30 min"], [45, "45 min"], [60, "1 h"], [90, "1h30"], [120, "2 h"], [0, "Sem limite"]], dis)}</label>
@@ -870,7 +871,7 @@ function lobbyView() {
         <label class="f">Negociações entre jogadores${seg("troca", st.troca, [[0, "Não"], [1, "Sim"]], dis)}<span class="small muted">Se ligar, troca que daria a vitória na hora não vale.</span></label>
       </div>
       <div class="howwin"><b>Como ganhar nesta sala:</b> ${[st.inst ? "fechar os 4 clubes do Litoral, uma linha inteira do tabuleiro ou 3 estados" : "", st.mins ? `ter ${st.crit === "patrimonio" ? "o maior patrimônio" : "mais dinheiro"} quando acabar o tempo (${st.mins >= 60 ? (st.mins / 60).toString().replace(".", ",") + " h" : st.mins + " min"})` : "", "ser o último que não faliu"].filter(Boolean).join("; ou ")}.</div></div>
-    <div class="card col"><h3>Os estados</h3><div class="states sm">${GROUPS.map(g => `<div class="st2" style="--g:${g.color}"><b>${esc(g.name)}</b><div>${gIdx(g.id).map(i => `<span>${crest(BOARD[i], "xs")}${esc(BOARD[i].n)}</span>`).join("")}</div></div>`).join("")}</div></div>
+    <div class="card col"><h3>Os estados</h3><div class="states sm">${GROUPS.filter(g => gIdx(g.id).length).map(g => `<div class="st2" style="--g:${g.color}"><b>${esc(g.name)}</b><div>${gIdx(g.id).map(i => `<span>${crest(BOARD[i], "xs")}${esc(BOARD[i].n)}</span>`).join("")}</div></div>`).join("")}</div></div>
   </div><div class="col">
     <div class="card col"><div class="row"><h3>Jogadores</h3><span class="pill">${S.players.length}/16</span></div>
       <div class="people">${S.players.map(p => `<div class="${online(p.pid) ? "" : "off"}"><span class="pawn" style="--c:${p.color}">${AV(p)}</span><b>${esc(p.name)}</b>${p.pid === S.hostPid ? " 👑" : ""}${p.pid === MYPID ? `<span class="pill you">você</span>` : ""}<span class="spacer"></span>${h && p.pid !== MYPID ? `<button class="btn sm ghost" data-a="kick" data-k="${p.pid}" title="Tirar da sala">✕</button>` : ""}</div>`).join("")}</div>

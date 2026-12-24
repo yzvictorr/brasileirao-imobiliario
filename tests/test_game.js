@@ -47,8 +47,8 @@ function game(n, settings) {
     }
     else if (T.step === "end") { if (p.money >= 0) h({ t: "end" }, cur); }
     E.gameTick(S, t);
-    S.players.forEach(q => ok(q.out || q.pos >= 0 && q.pos < 40, "posição inválida"));
-    Object.keys(S.own).forEach(i => { ok(D.BOARD[i].price, "dono em casa que não é propriedade"); ok(S.own[i].lvl >= 1 && S.own[i].lvl <= (D.BOARD[i].k === "club" ? 4 : 1), "nível inválido"); });
+    S.players.forEach(q => ok(q.out || q.pos >= 0 && q.pos < global.BOARD.length, "posição inválida"));
+    Object.keys(S.own).forEach(i => { ok(global.BOARD[i].price, "dono em casa que não é propriedade"); ok(S.own[i].lvl >= 1 && S.own[i].lvl <= (global.BOARD[i].k === "club" ? 4 : 1), "nível inválido"); });
   }
   if (S.phase !== "final" && !S.settings.mins) { stats.fim["sem tempo, sem vencedor ainda"] = (stats.fim["sem tempo, sem vencedor ainda"] || 0) + 1; return S; }
   if (S.phase !== "final") { console.error("não acabou", S.turn, S.players.map(p => p.money)); process.exit(1); }
@@ -59,3 +59,8 @@ function game(n, settings) {
 }
 for (let k = 0; k < 150; k++) game(2 + (k % 7), { mins: [30, 45, 60, 0][k % 4] || 0, inst: k % 4 === 3 ? 1 : k % 2, crit: k % 3 ? "dinheiro" : "patrimonio", tTurn: 30 });
 console.log("ok: 150 partidas", JSON.stringify(stats));
+
+// tabuleiro grande: 12 jogadores, 52 casas
+{ const keep = stats.fim; stats.fim = {}; for (let i = 0; i < 80; i++) game(12, { tab: 52 }); console.log("ok 52 casas:", 80, "partidas", JSON.stringify(stats.fim)); stats.fim = keep;
+  const S = E.newGame("WXYZ", "p0", "Ana"); for (let i = 1; i < 10; i++) E.applyAction(S, { t: "join", name: "J" + i }, "p" + i, 1e12); E.applyAction(S, { t: "start" }, "p0", 1e12); ok(S.big === 1 && E.view(S, "p0") && global.BOARD.length === 52, "auto: 10 jogadores = 52 casas");
+  const S2 = E.newGame("WXYQ", "p0", "Ana"); for (let i = 1; i < 6; i++) E.applyAction(S2, { t: "join", name: "J" + i }, "p" + i, 1e12); E.applyAction(S2, { t: "start" }, "p0", 1e12); E.view(S2, "p0"); ok(!S2.big && global.BOARD.length === 40, "auto: 6 jogadores = 40 casas"); }

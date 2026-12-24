@@ -10,14 +10,15 @@ const GROUPS = [
   { id: 4, name: "Minas Gerais", color: "#ef3b36" },
   { id: 5, name: "Rio de Janeiro", color: "#ffd42a" },
   { id: 6, name: "São Paulo", color: "#1fb25a" },
-  { id: 7, name: "Os Gigantes", color: "#2f6fe0" }
+  { id: 7, name: "Os Gigantes", color: "#2f6fe0" },
+  { id: 8, name: "Os Gringos", color: "#7d3fa8", big: 1 }
 ];
 // cada clube tem o seu preço. big = clube grande (⭐): ingresso 25% mais caro
 // st = estádio do clube (é o nome do nível máximo). r = arena retangular (senão, estádio oval)
 function club(n, s, a, b, g, price, big, st, r) { return { k: "club", n, s, a, b, g, price, big: big ? 1 : 0, st, shape: r ? "r" : "o" }; }
 // Litoral: 4 clubes do litoral. Não constroem; o ingresso sobe com quantos deles o dono tem. Quem tiver os 4 vence.
 function lit(n, s, a, b, city, st) { return { k: "lit", n, s, a, b, city, st, price: 200 }; }
-const BOARD = [
+const BOARD_STD = [
   { k: "go", n: "Largada", s: "Cota de TV" },
   club("Atlético-GO", "ACG", "#c8102e", "#151515", 0, 60, 0, "Antônio Accioly"),
   { k: "mkt", n: "Mercado da Bola" },
@@ -59,6 +60,33 @@ const BOARD = [
   { k: "tax", n: "Multa da CBF", amt: 100 },
   club("Flamengo", "FLA", "#c8102e", "#151515", 7, 420, 1, "Maracanã")
 ];
+// tabuleiro grande (52 casas) para salas com 9 jogadores ou mais: 9 clubes a mais e 3 casas especiais
+const BOARD_BIG = (() => {
+  const S = n => BOARD_STD.find(b => b.n === n);
+  const mkt = { k: "mkt", n: "Mercado da Bola" }, vr = { k: "var", n: "VAR" };
+  return [
+    S("Largada"), S("Atlético-GO"), mkt, S("Goiás"), club("Vila Nova", "VIL", "#d6001c", "#ffffff", 0, 80, 0, "OBA"), S("Fair Play Financeiro"), S("Santos"),
+    S("Náutico"), vr, S("Bahia"), club("Santa Cruz", "SCZ", "#151515", "#d6001c", 1, 115, 0, "Arruda"), S("Fortaleza"), Object.assign({}, mkt),
+    S("STJD"), S("Operário-PR"), S("Patrocínio Master"), S("Coritiba"), club("Paraná", "PAR", "#0033a0", "#d6001c", 2, 150, 0, "Vila Capanema"), S("Athletico-PR"), S("Sport"),
+    S("Juventude"), Object.assign({}, mkt), club("Caxias", "CAX", "#8a1538", "#ffffff", 3, 190, 0, "Centenário"), S("Grêmio"), S("Internacional"), Object.assign({}, vr),
+    S("Concentração"), S("América-MG"), Object.assign({}, vr), S("Cruzeiro"), S("Atlético-MG"), S("Vitória"), S("Vasco"), S("Botafogo"), S("Material Esportivo"),
+    S("Fluminense"), club("Benfica", "BEN", "#e30613", "#ffffff", 8, 300, 1, "Estádio da Luz"), Object.assign({}, mkt), club("Porto", "POR", "#0055a4", "#ffffff", 8, 310, 1, "Estádio do Dragão"),
+    S("Expulso!"), S("Bragantino"), club("Ponte Preta", "PON", "#151515", "#ffffff", 6, 300, 0, "Moisés Lucarelli"), S("São Paulo"), Object.assign({}, mkt), S("Corinthians"), S("Ceará"),
+    Object.assign({}, vr), club("Boca Juniors", "BOC", "#0033a0", "#ffd200", 8, 390, 1, "La Bombonera"), club("River Plate", "RIV", "#ffffff", "#d6001c", 8, 400, 1, "Monumental", 1), S("Palmeiras"), S("Multa da CBF"), S("Flamengo")
+  ];
+})();
+// qual tabuleiro vale agora: chame useBoard(S) antes de usar BOARD (um jogo por vez em cada processo)
+let BOARD = BOARD_STD, SIDE = 10, JAIL = 10, LITS = [5, 15, 25, 35], UTILS = [12, 28];
+function boardOf(S) { return S && S.big ? BOARD_BIG : BOARD_STD; }
+function useBoard(S) {
+  BOARD = boardOf(S); SIDE = BOARD.length / 4; JAIL = SIDE;
+  LITS = BOARD.map((b, i) => b.k === "lit" ? i : -1).filter(i => i >= 0); UTILS = BOARD.map((b, i) => b.k === "util" ? i : -1).filter(i => i >= 0);
+  if (typeof module !== "undefined") Object.assign(globalThis, { BOARD, SIDE, JAIL, LITS, UTILS });
+  return BOARD;
+}
+// cartas que mandam "avançar até" um clube: o índice é do tabuleiro normal; aqui acha a mesma casa no tabuleiro da sala
+function sqOfStd(i) { const n = BOARD_STD[i] && BOARD_STD[i].n; const k = BOARD.findIndex(b => b.n === n); return k < 0 ? i : k; }
+
 // níveis do estádio: compra no 1; só sobe caindo de novo na própria casa; no 4 ninguém recompra
 // simulação de cada estádio de verdade (nível máximo), feita a partir de pesquisa sobre cada um.
 // bowl = estádio em anel (oval). Campos: open (graus abertos num dos gols), tiers (anéis), roof: membrane | petal | opaque | partial | none,
@@ -109,7 +137,7 @@ const STADIUMS = {
     sides: { b: { d: 2, roof: 1 }, t: { d: 2 }, l: { d: 1 }, r: { d: 1 } } }
 };
 // escudos: mesmo esquema do Prancheta FC (imagem do Transfermarkt pelo ID do clube)
-const TM = {"ACG": 15172, "GOI": 3197, "SAN": 221, "NAU": 2646, "BAH": 10010, "FOR": 10870, "OPE": 27214, "CFC": 776, "CAP": 679, "SPT": 8718, "JUV": 10492, "GRE": 210, "INT": 6600, "AME": 2863, "CRU": 609, "CAM": 330, "VIT": 2125, "VAS": 978, "BOT": 537, "FLU": 2462, "RBB": 8793, "SAO": 585, "COR": 199, "CEA": 2029, "PAL": 1023, "FLA": 614};
+const TM = {"BEN": 294, "POR": 720, "BOC": 189, "RIV": 209, "ACG": 15172, "GOI": 3197, "SAN": 221, "NAU": 2646, "BAH": 10010, "FOR": 10870, "OPE": 27214, "CFC": 776, "CAP": 679, "SPT": 8718, "JUV": 10492, "GRE": 210, "INT": 6600, "AME": 2863, "CRU": 609, "CAM": 330, "VIT": 2125, "VAS": 978, "BOT": 537, "FLU": 2462, "RBB": 8793, "SAO": 585, "COR": 199, "CEA": 2029, "PAL": 1023, "FLA": 614};
 const LEVELS = ["", "Campinho", "Estádio de Bairro", "Estádio", "Arena Monumental"];
 const RENT_MULT = [0, 0.15, 0.45, 1, 2];      // ingresso = preço × isso (×1,25 clube grande, ×2 estado completo)
 const UP_MULT = [0, 0, 0.6, 0.9, 1.2];        // custo para subir para o nível (× preço)
@@ -158,4 +186,4 @@ const MKT_CARDS = [
   { t: "Prêmio da Copa do Brasil", d: "Receba R$ 100.", f: { in: 100 } }
 ];
 
-if (typeof module !== "undefined") module.exports = { GROUPS, BOARD, LEVELS, LIT_RENT, RENT_MULT, UP_MULT, TAKEOVER, LAP_BONUS, VAR_CARDS, MKT_CARDS };
+if (typeof module !== "undefined") module.exports = { GROUPS, BOARD, BOARD_STD, BOARD_BIG, SIDE, JAIL, LITS, UTILS, useBoard, boardOf, sqOfStd, LEVELS, LIT_RENT, RENT_MULT, UP_MULT, TAKEOVER, LAP_BONUS, VAR_CARDS, MKT_CARDS };

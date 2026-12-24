@@ -42,13 +42,13 @@ main.enter{animation:enterv .45s cubic-bezier(.2,.8,.2,1) both}
 .hboard{perspective:1200px;display:grid;place-items:center;padding:10px}
 .hboard .tilt{transform:rotateX(38deg) rotateZ(-24deg);transform-style:preserve-3d;animation:tiltfloat 7s ease-in-out infinite;width:min(440px,80vw);height:min(440px,80vw)}
 @keyframes tiltfloat{50%{transform:rotateX(34deg) rotateZ(-20deg) translateY(-8px)}}
-.minib{position:relative;width:100%;height:100%;display:grid;grid-template-columns:1.55fr repeat(9,1fr) 1.55fr;grid-template-rows:1.55fr repeat(9,1fr) 1.55fr;gap:2px;padding:8px;border-radius:18px;background:linear-gradient(145deg,#1a2b48,#0c1527);box-shadow:0 40px 60px rgba(0,0,0,.6),0 0 0 2px rgba(247,201,72,.5),inset 0 0 0 1px rgba(255,255,255,.08)}
+.minib{position:relative;width:100%;height:100%;display:grid;grid-template-columns:1.55fr repeat(var(--side,9),1fr) 1.55fr;grid-template-rows:1.55fr repeat(var(--side,9),1fr) 1.55fr;gap:2px;padding:8px;border-radius:18px;background:linear-gradient(145deg,#1a2b48,#0c1527);box-shadow:0 40px 60px rgba(0,0,0,.6),0 0 0 2px rgba(247,201,72,.5),inset 0 0 0 1px rgba(255,255,255,.08)}
 .minib .mb{border-radius:3px;background:#e9e1cf;opacity:.92}
 .minib .mb.k-club{background:linear-gradient(var(--g) 0 34%,#f4efe3 34%)}
 .minib .mb.k-lit{background:#9fb3d1}.minib .mb.k-var{background:#2b3a5c}.minib .mb.k-mkt{background:#1f7a52}.minib .mb.k-tax{background:#c9a65a}.minib .mb.k-util{background:#c9a7ff}
 .minib .mb.k-go,.minib .mb.k-jail,.minib .mb.k-park,.minib .mb.k-gojail{background:#f4efe3}
 .minib .mb.k-gojail{background:#ff4d61}.minib .mb.k-go{background:#ffd862}
-.minib .mc{grid-area:2/2/11/11;border-radius:8px;background:repeating-linear-gradient(90deg,var(--felt) 0 9%,var(--felt2) 9% 18%);display:grid;place-items:center;box-shadow:inset 0 0 40px rgba(0,0,0,.45)}
+.minib .mc{grid-area:2/2/-2/-2;border-radius:8px;background:repeating-linear-gradient(90deg,var(--felt) 0 9%,var(--felt2) 9% 18%);display:grid;place-items:center;box-shadow:inset 0 0 40px rgba(0,0,0,.45)}
 .minib .mc svg{width:38%;filter:drop-shadow(0 10px 18px rgba(0,0,0,.5))}
 .minib .mt{position:absolute;width:9%;aspect-ratio:1;border-radius:50%;background:var(--c);display:grid;place-items:center;font-size:clamp(10px,2.6vw,17px);box-shadow:0 10px 12px rgba(0,0,0,.5),inset 0 -3px 0 rgba(0,0,0,.25);transform:translateZ(18px)}
 .minib .t1{left:66%;top:87%}.minib .t2{left:4%;top:40%}.minib .t3{left:46%;top:2%}
@@ -94,7 +94,7 @@ main.gamew{max-width:1480px}
 .gamegrid{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:18px;align-items:start;margin-top:16px}
 .bcol{position:sticky;top:70px}
 .boardwrap{container-type:inline-size;width:min(100%,calc(100vh - 96px));margin:0 auto}
-.board{position:relative;aspect-ratio:1;display:grid;grid-template-columns:1.55fr repeat(9,1fr) 1.55fr;grid-template-rows:1.55fr repeat(9,1fr) 1.55fr;gap:.35cqw;padding:.9cqw;border-radius:2.2cqw;
+.board{position:relative;aspect-ratio:1;display:grid;grid-template-columns:1.55fr repeat(var(--side,9),1fr) 1.55fr;grid-template-rows:1.55fr repeat(var(--side,9),1fr) 1.55fr;gap:.35cqw;padding:.9cqw;border-radius:2.2cqw;
   background:linear-gradient(145deg,#1b2c4b,#0b1426);box-shadow:0 30px 70px rgba(0,0,0,.55),0 0 0 2px rgba(247,201,72,.45),inset 0 0 0 1px rgba(255,255,255,.07)}
 .sq{position:relative;padding:0;border:0;border-radius:.7cqw;background:var(--paper);color:var(--ink2);overflow:hidden;display:flex;font-family:var(--body);min-height:0;transition:transform .15s,box-shadow .15s}
 .sq:hover{transform:scale(1.04);z-index:3;box-shadow:0 8px 20px rgba(0,0,0,.5)}
@@ -146,7 +146,7 @@ main.gamew{max-width:1480px}
 @keyframes bought{0%{box-shadow:0 0 0 0 var(--gold)}30%{box-shadow:0 0 0 .8cqw var(--gold),0 0 3cqw var(--gold)}100%{box-shadow:0 0 0 0 transparent}}
 
 /* centro: gramado */
-.center{grid-area:2/2/11/11;position:relative;border-radius:1.2cqw;overflow:hidden;display:flex;flex-direction:column;padding:1.6cqw;gap:1cqw;
+.center{grid-area:2/2/-2/-2;position:relative;border-radius:1.2cqw;overflow:hidden;display:flex;flex-direction:column;padding:1.6cqw;gap:1cqw;
   background:radial-gradient(circle at 50% 50%,transparent 9.5cqw,rgba(255,255,255,.18) 9.6cqw 9.9cqw,transparent 10cqw),linear-gradient(90deg,transparent 49.7%,rgba(255,255,255,.18) 49.7% 50.3%,transparent 50.3%),repeating-linear-gradient(90deg,var(--felt) 0 6.25%,var(--felt2) 6.25% 12.5%);box-shadow:inset 0 0 6cqw rgba(0,0,0,.55)}
 .center .wm{position:absolute;left:0;right:0;bottom:12%;text-align:center;font:900 6.4cqw/0.85 var(--display);text-transform:uppercase;color:rgba(255,255,255,.06);letter-spacing:.02em;pointer-events:none;z-index:0}
 .center .wm b{display:block;color:rgba(247,201,72,.09)}
@@ -1043,3 +1043,65 @@ html.light #app .board .tagw,html.light #app .prow .pinfo{--ink:#2a241d}
 
 /* muitos peões na mesma casa (até 16 jogadores) */
 .tok.crowd{scale:.85}.tok.crowd2{scale:.7}
+
+/* tabuleiro maior (cabe mais gente) e lista de jogadores compacta quando a sala é grande */
+@media (min-width:901px){
+  .gamegrid{grid-template-columns:minmax(0,1fr) 350px;gap:14px}
+  .gamegrid .boardwrap{width:min(100%,max(calc(100vh - 90px),900px))}
+  .gamegrid>aside{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+}
+.plist.dense{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.plist.dense>.row{grid-column:1/-1}
+.plist.dense .prow{padding:6px 8px;gap:6px;border-radius:12px;min-width:0}
+.plist.dense .prow .pava{transform:scale(.8);margin:-4px}
+.plist.dense .prow .pinfo b{font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.plist.dense .prow .pinfo small{font-size:10.5px}
+.plist.dense .prow .pmoney{font-size:14px}
+.plist.dense .prow .pinfo{min-width:0}
+.plist.dense .prow{display:grid!important;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;align-items:center;column-gap:6px;text-align:left}
+.plist.dense .prow .pava{grid-row:1/3}
+.plist.dense .prow .pinfo{grid-column:2;grid-row:1}
+.plist.dense .prow .pinfo small{display:none}
+.plist.dense .prow .pmoney{grid-column:2;grid-row:2;justify-self:start;font-size:13px}
+/* tabuleiro grande (52 casas): o tabuleiro ganha largura e o texto das casas fica curto (sigla + preço) */
+.boardwrap.big{width:min(100%,max(calc(100vh - 80px),1040px))}
+.board.big .sq .nm{font-size:1.3cqw;-webkit-line-clamp:1;word-break:normal;letter-spacing:.02em}
+.board.big .sq .pr{font-size:1.15cqw}
+.board.big .sq .sale{font-size:1.45cqw}
+.board.big .sq .lvb{font-size:.95cqw}
+.board.big .cn b{font-size:1.5cqw}
+.board.big .cn small{font-size:.95cqw}
+.board.big .sq .sqi{width:2.2cqw;height:2.2cqw}
+/* modo escuro: as casas ficam escuras, então o texto delas (nome, sigla, STJD) fica claro */
+html:not(.light) .board{--ink2:#eef1f7}
+html:not(.light) .sq .cn.jail .bars b{color:#eef1f7}
+/* MODEFIX START · textos legíveis nos dois modos */
+/* etiqueta com nome do jogador: fundo claro no modo claro, então texto escuro (mesmo sobre o tabuleiro escuro) */
+html.light .tagw:not(#z):not(#y),html.light .tagw:not(#z):not(#y) *{color:#22201c!important}
+html.light .tagw:not(#z):not(#y){background:rgba(255,255,255,.82)!important}
+/* o tabuleiro é escuro também no modo claro: cronômetro da vez em claro */
+html.light .turnhead .clock,html.light .board .clock{--ink:#f4f1ea!important;color:#f4f1ea!important}
+/* MODEFIX END */
+/* SHOWTH START · viradas de tela no estilo deste jogo (cores fixas: valem no modo claro e no escuro) */
+body .vin .vstripe{background:#1f8a4c!important;border-top:4px solid #17181d;border-bottom:4px solid #17181d;box-shadow:0 10px 0 rgba(23,24,29,.25)}
+body .vin .vtxt{}
+body .vin .vtxt b{font-family:'Archivo Black','Archivo',sans-serif!important;font-weight:400!important;text-transform:uppercase!important;color:#ffffff!important;text-shadow:none!important}
+body .vin .vtxt small{font-family:'Archivo Black','Archivo',sans-serif!important;font-weight:400!important;color:rgba(255,255,255,.85)!important;letter-spacing:.12em}
+body .cdown{background:radial-gradient(60% 60% at 50% 45%,#fbf8f1,#efe9dc 70%,#e4dccb)!important}
+body .cdown b{font-family:'Archivo Black','Archivo',sans-serif!important;font-weight:400!important;color:#17181d!important;text-shadow:4px 4px 0 #1f8a4c!important}
+body .cdown b.go{color:#1f8a4c!important}
+body .suspense .sp-dots i{background:#1f8a4c!important;box-shadow:none!important}
+body .vinheta{background:radial-gradient(60% 60% at 50% 45%,#fbf8f1,#efe9dc 70%,#e4dccb)!important}
+body .vinheta::before{background:repeating-conic-gradient(from 0deg,rgba(31,138,76,.07) 0 8deg,transparent 8deg 20deg)!important}
+body .vinheta .vin-k{font-family:'Archivo Black','Archivo',sans-serif!important;font-weight:400!important;background:#d23a32!important;color:#fff!important;border-radius:4px;box-shadow:3px 3px 0 #17181d}
+body .vinheta .vin-n{font-family:'Archivo Black','Archivo',sans-serif!important;font-weight:400!important;text-transform:uppercase!important;color:#17181d!important;text-shadow:5px 5px 0 #1f8a4c!important}
+body .vinheta .vin-r{color:#4b4a44!important}
+body .vinheta .vin-tap{color:#6b6a63!important}
+body .tvr{background:radial-gradient(60% 60% at 50% 45%,#fbf8f1,#efe9dc 70%,#e4dccb)!important;color:#17181d!important}
+body .tvr .tv-kick{font-family:'Archivo Black','Archivo',sans-serif!important;font-weight:400!important;background:#d23a32!important;color:#fff!important;border-radius:4px;box-shadow:3px 3px 0 #17181d}
+body .tvr .tv-title,body .tvr.show .tv-title{font-family:'Archivo Black','Archivo',sans-serif!important;font-weight:400!important;text-transform:uppercase!important;color:#17181d!important;text-shadow:5px 5px 0 #1f8a4c!important}
+body .tvr .tv-count span{font-family:'Archivo Black','Archivo',sans-serif!important;color:#17181d!important;text-shadow:4px 4px 0 #1f8a4c!important}
+body .tvr .tv-sub,body .tvr.show .tv-sub{color:#4b4a44!important}
+body .tvr .tv-x,body .tvr.show .tv-x{color:#6b6a63!important}
+body .tvr .tv-bars i{background:rgba(0,0,0,.45)!important;border-color:#1f8a4c!important;box-shadow:none!important}
+/* SHOWTH END */
