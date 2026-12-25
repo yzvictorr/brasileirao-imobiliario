@@ -62,3 +62,6 @@ De 4 a 16 jogadores, em número par. Cada um tem o seu dinheiro e os seus clubes
 
 ## Opções da sala
 Dinheiro inicial, vitória na hora (sim/não), duração da partida (30 min a 2 h, ou sem limite), critério do fim do tempo, tempo por jogada, bicho na Concentração, leilão e negociações.
+
+## Fim da partida
+No fim da partida, o botão **Mandar o resultado no WhatsApp** gera uma imagem com a classificação e as propriedades de quem venceu. Na primeira partida, dicas curtas aparecem na hora certa (dá para desligar).
