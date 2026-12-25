@@ -195,7 +195,7 @@ if (false) module.exports = { GROUPS, BOARD, BOARD_STD, BOARD_BIG, SIDE, JAIL, L
 
 const COLORS = ["#f7c948", "#3fa9f5", "#ff4d61", "#19c37d", "#a98bff", "#ff8a3d", "#2fe0c0", "#ff9ecb", "#ffffff", "#8d99ae", "#1e6bd6", "#9be15d", "#e056fd", "#ffd6a5", "#b5651d", "#00bbf9"];
 const MAX_PLAYERS = 16;
-const DEF = { tab: 0, cash: 1500, inst: 1, mins: 60, crit: "dinheiro", tTurn: 60, bicho: 1, leilao: 1, troca: 0, ev: 1 };
+const DEF = { tab: 0, cash: 1500, inst: 1, mins: 60, crit: "dinheiro", tTurn: 60, bicho: 1, leilao: 1, troca: 0, ev: 1, duo: 0 };
 const END_MS = 2600; // depois da jogada, a vez passa sozinha
 const JAIL_FEE = 50;
 const STEP_MS = 230, CARD_MS = 3200, PEN_SHOW = 2300, OFF_MS = 3500;
@@ -219,20 +219,33 @@ function addPlayer(S, pid, name) {
   const used = new Set(S.players.map(p => p.color));
   const color = COLORS.find(c => !used.has(c)) || COLORS[S.players.length % COLORS.length];
   S.players.push({ pid, name: cleanTxt(name, 16) || "Jogador", color, av: "", money: 0, pos: 0, jail: false, jt: 0, free: 0, out: false, debtTo: null });
+  if (S.settings.duo) fixDuos(S);
   return true;
 }
 function P(S, pid) { return S.players.find(p => p.pid === pid); }
 function isOn(S, pid) { return !S.on || S.on[pid] !== 0; }
 function alive(S) { return S.players.filter(p => !p.out); }
 function addLog(S, txt, k, t) { S.log.push({ txt, k: k || "", t: t || 0 }); if (S.log.length > 80) S.log.splice(0, S.log.length - 80); }
+/* ---------- duplas ----------
+   Cada um tem o seu dinheiro e os seus clubes, mas estados, Litoral e linhas contam somando os dois.
+   Parceiro não paga ingresso para parceiro e pode construir no clube dele. */
+function same(S, a, b) { if (a === b) return !!a; if (!S.settings.duo || !a || !b) return false; const x = P(S, a), y = P(S, b); return !!x && !!y && x.team != null && x.team === y.team; }
+function mate(S, pid) { return S.settings.duo ? S.players.find(p => p.pid !== pid && same(S, p.pid, pid)) || null : null; }
+function teamPids(S, pid) { return S.players.filter(p => same(S, p.pid, pid)).map(p => p.pid); }
+function fixDuos(S) { // completa as duplas na ordem de chegada, sem desfazer as que já existem
+  const n = Math.ceil(S.players.length / 2), cnt = Array(n).fill(0);
+  S.players.forEach(p => { if (p.team != null && p.team < n && cnt[p.team] < 2) cnt[p.team]++; else p.team = null; });
+  S.players.forEach(p => { if (p.team == null) { let k = cnt.findIndex(c => c === 1); if (k < 0) k = cnt.findIndex(c => c < 2); p.team = k; cnt[k]++; } });
+}
+function duosOk(S) { return S.players.length >= 4 && S.players.length % 2 === 0; }
 function nm(S, pid) { const p = P(S, pid); return p ? p.name : "?"; }
 function fx(S, o, t) { S.fxN = (S.fxN || 0) + 1; S.fxl = (S.fxl || []).concat([Object.assign({ id: S.fxN, t }, o)]).slice(-10); } // eventos para as animações dos clientes
 
 /* ---------- posse e valores ---------- */
 function ownerOf(S, i) { const o = S.own[i]; return o ? o.pid : null; }
-function ownsGroup(S, pid, g) { const l = groupIdx(g); return l.length > 0 && l.every(i => ownerOf(S, i) === pid); }
+function ownsGroup(S, pid, g) { const l = groupIdx(g); return l.length > 0 && l.every(i => same(S, ownerOf(S, i), pid)); }
 function groupClean(S, g) { return groupIdx(g).every(i => !S.own[i] || !S.own[i].lvl); }
-function countKind(S, pid, list) { return list.filter(i => ownerOf(S, i) === pid).length; }
+function countKind(S, pid, list) { return list.filter(i => same(S, ownerOf(S, i), pid)).length; }
 function propsOf(S, pid) { return Object.keys(S.own).map(Number).filter(i => S.own[i].pid === pid).sort((a, b) => a - b); }
 function r5(x) { return Math.round(x / 5) * 5; }
 function patrimonio(S, p) { return p.money + propsOf(S, p.pid).reduce((s, i) => s + (S.own[i].inv || priceOf(i)), 0); }
@@ -299,32 +312,37 @@ function taxTo(S) { return S.settings.bicho ? "pot" : "bank"; }
 function sideSquares(s) { const r = []; for (let i = s * SIDE + 1; i < s * SIDE + SIDE; i++) if (buyable(i)) r.push(i); return r; }
 function instantWin(S, pid) {
   if (countKind(S, pid, LITS) === 4) return "Fechou os 4 clubes do Litoral";
-  for (let s = 0; s < 4; s++) if (sideSquares(s).every(i => ownerOf(S, i) === pid)) return "Fechou uma linha inteira do tabuleiro";
+  for (let s = 0; s < 4; s++) if (sideSquares(s).every(i => same(S, ownerOf(S, i), pid))) return "Fechou uma linha inteira do tabuleiro";
   const full = GROUPS.filter(g => ownsGroup(S, pid, g.id)).length;
   if (full >= 3) return "Fechou 3 estados";
   return null;
 }
 function ranking(S) {
   const key = p => S.settings.crit === "patrimonio" ? patrimonio(S, p) : p.money;
+  if (S.settings.duo) { // a dupla vale pela soma; só cai quando os dois faliram
+    const L = S.players.map(p => { const m = mate(S, p.pid), T = m ? [p, m] : [p]; return { p, sum: T.reduce((s, x) => s + (x.out ? 0 : key(x)), 0), out: T.every(x => x.out), outT: Math.max(...T.map(x => x.outT || 0)) }; });
+    return L.sort((a, b) => (a.out - b.out) || (b.out ? b.outT - a.outT : b.sum - a.sum) || a.p.team - b.p.team || (a.p.out - b.p.out) || key(b.p) - key(a.p)).map(x => ({ pid: x.p.pid, money: x.p.money, pat: patrimonio(S, x.p), out: x.p.out, team: x.p.team, sum: x.sum }));
+  }
   return S.players.slice().sort((a, b) => (a.out - b.out) || (b.out ? (b.outT || 0) - (a.outT || 0) : key(b) - key(a))).map(p => ({ pid: p.pid, money: p.money, pat: patrimonio(S, p), out: p.out }));
 }
 function finish(S, pid, reason, t) {
   tlSnap(S, S, p => p.out ? 0 : patrimonio(S, p));
   S.phase = "final"; S.win = { pid, reason, rank: ranking(S), t };
-  if (pid) { S.win.rank = [S.win.rank.find(r => r.pid === pid)].concat(S.win.rank.filter(r => r.pid !== pid)); }
-  S.turn = null; S.trades = []; addLog(S, (pid ? nm(S, pid) + " venceu! " : "") + reason, "win", t);
+  const wt = pid ? [pid].concat(teamPids(S, pid).filter(x => x !== pid)) : []; // a dupla toda vence, mesmo com um falido
+  if (pid) { S.win.pids = wt; S.win.rank = wt.map(x => S.win.rank.find(r => r.pid === x)).concat(S.win.rank.filter(r => !wt.includes(r.pid))); }
+  S.turn = null; S.trades = []; addLog(S, (pid ? wt.map(x => nm(S, x)).join(" e ") + (wt.length > 1 ? " venceram! " : " venceu! ") : "") + reason, "win", t);
 }
 function checkWin(S, t) {
   if (S.phase !== "game") return false;
   const live = alive(S);
-  if (live.length === 1) { finish(S, live[0].pid, "Último que sobrou: todos os outros faliram", t); return true; }
+  if (live.length && live.every(p => same(S, p.pid, live[0].pid))) { finish(S, live[0].pid, S.settings.duo ? "Última dupla que sobrou: todas as outras faliram" : "Último que sobrou: todos os outros faliram", t); return true; }
   if (!S.settings.inst) return false;
   for (const p of live) { const r = instantWin(S, p.pid); if (r) { finish(S, p.pid, r, t); return true; } }
   return false;
 }
 function timeUp(S, t) {
   const r = ranking(S).filter(x => !x.out);
-  finish(S, r[0].pid, "Acabou o tempo: " + (S.settings.crit === "patrimonio" ? "maior patrimônio" : "mais dinheiro em caixa"), t);
+  finish(S, r[0].pid, "Acabou o tempo: " + (S.settings.crit === "patrimonio" ? "maior patrimônio" : "mais dinheiro em caixa") + (S.settings.duo ? " somando a dupla" : ""), t);
 }
 
 /* ---------- turnos ---------- */
@@ -367,7 +385,7 @@ function land(S, t) {
   if (buyable(i)) {
     const o = S.own[i];
     if (!o) { setStep(S, "buy", t); return; }
-    if (o.pid !== p.pid) {
+    if (!same(S, o.pid, p.pid)) {
       const r = rentOf(S, i, S.turn.dice ? S.turn.dice[0] + S.turn.dice[1] : 7, S.turn);
       pay(S, p, o.pid, r, t); fx(S, { k: "rent", pid: p.pid, to: o.pid, amt: r, i }, t);
       addLog(S, `${p.name} pagou ${money(r)} de ${b.k === "util" ? "patrocínio" : "ingresso"} para ${nm(S, o.pid)} (${b.n})`, "rent", t);
@@ -417,7 +435,7 @@ function applyCard(S, t) {
   if (f.in) { gain(S, p, f.in, t); return afterLand(S, t); }
   if (f.out) { pay(S, p, taxTo(S), f.out, t); return afterLand(S, t); }
   if (f.each) {
-    alive(S).forEach(o => { if (o.pid === p.pid) return; if (f.each > 0) pay(S, o, p.pid, f.each, t); else pay(S, p, o.pid, -f.each, t); });
+    alive(S).forEach(o => { if (same(S, o.pid, p.pid)) return; if (f.each > 0) pay(S, o, p.pid, f.each, t); else pay(S, p, o.pid, -f.each, t); });
     return afterLand(S, t);
   }
   if (f.rep) {
@@ -427,7 +445,7 @@ function applyCard(S, t) {
     return afterLand(S, t);
   }
   if (f.pen) {
-    const opp = alive(S).filter(o => o.pid !== p.pid);
+    const opp = alive(S).filter(o => !same(S, o.pid, p.pid));
     if (!opp.length) return afterLand(S, t);
     S.turn.pen = { prize: f.pen, a: p.pid, b: null };
     setStep(S, "pickpen", t, t + 25000); return;
@@ -536,24 +554,32 @@ function applyAction(S, a, pid, t) { useBoard(S);
   const host = pid === S.hostPid;
 
   if (S.phase === "lobby") {
-    if (a.t === "leave") { S.players = S.players.filter(x => x.pid !== pid); return true; }
+    if (a.t === "leave") { S.players = S.players.filter(x => x.pid !== pid); if (S.settings.duo) fixDuos(S); return true; }
     if (a.t === "rename") { const n = cleanTxt(a.name, 16); if (!n) return false; p.name = n; return true; }
-    if (a.t === "kick") { if (!host || a.pid === pid) return false; S.players = S.players.filter(x => x.pid !== a.pid); return true; }
+    if (a.t === "kick") { if (!host || a.pid === pid) return false; S.players = S.players.filter(x => x.pid !== a.pid); if (S.settings.duo) fixDuos(S); return true; }
+    if (a.t === "duoshuf") { if (!host || !S.settings.duo) return false; shuffle(S.players.slice()).forEach((x, i) => { x.team = i >> 1; }); return true; }
+    if (a.t === "duoswap") { // entra na dupla de alguém, trocando de lugar com o parceiro atual dele; o anfitrião pode mover qualquer um
+      if (!S.settings.duo) return false; const w = host && a.who ? P(S, a.who) : p, to = P(S, a.pid); if (!w || !to || w === to || w.team === to.team) return false;
+      const m = S.players.find(x => x !== to && x.team === to.team), old = w.team; w.team = to.team; if (m) m.team = old; return true;
+    }
     if (a.t === "color") { if (!COLORS.includes(a.c) || S.players.some(x => x.color === a.c)) return false; p.color = a.c; return true; }
     if (a.t === "set") {
       if (!host) return false; const st = S.settings, v = a.v;
-      const opts = { tab: [0, 40, 52], cash: [1500, 2000, 2500], inst: [0, 1], mins: [0, 30, 45, 60, 90, 120], crit: ["dinheiro", "patrimonio"], tTurn: [0, 30, 60, 90], bicho: [0, 1], leilao: [0, 1], troca: [0, 1], ev: [0, 1] };
+      const opts = { tab: [0, 40, 52], cash: [1500, 2000, 2500], inst: [0, 1], mins: [0, 30, 45, 60, 90, 120], crit: ["dinheiro", "patrimonio"], tTurn: [0, 30, 60, 90], bicho: [0, 1], leilao: [0, 1], troca: [0, 1], ev: [0, 1], duo: [0, 1] };
       if (!opts[a.k]) return false; const val = typeof opts[a.k][0] === "number" ? +v : String(v);
       if (!opts[a.k].includes(val)) return false;
       if (a.k === "inst" && !val && !st.mins) st.mins = 60; // precisa de algum jeito de acabar
       if (a.k === "mins" && !val && !st.inst) return false;
-      st[a.k] = val; return true;
+      st[a.k] = val; if (a.k === "duo" && val) fixDuos(S); return true;
     }
     if (a.t === "start") {
       if (!host || S.players.length < 2) return false;
+      if (S.settings.duo) { fixDuos(S); if (!duosOk(S)) return false; }
       S.big = S.settings.tab === 52 || (S.settings.tab !== 40 && S.players.length >= 9) ? 1 : 0; useBoard(S);
       S.players.forEach(x => { x.money = S.settings.cash; x.pos = 0; x.laps = 0; x.jail = false; x.jt = 0; x.free = 0; x.out = false; x.debtTo = null; delete x.outT; });
-      S.order = shuffle(S.players.map(x => x.pid)); S.tl = []; S.own = {}; S.pot = 0; S.trades = []; S.log = []; S.win = null; S.fxl = [];
+      S.order = shuffle(S.players.map(x => x.pid));
+      if (S.settings.duo) { const tm = {}; S.order.forEach(x => { const k = P(S, x).team; (tm[k] = tm[k] || []).push(x); }); const L = Object.values(tm); S.order = L.map(x => x[0]).concat(L.map(x => x[1])); } // parceiros nunca jogam em seguida
+      S.tl = []; S.own = {}; S.pot = 0; S.trades = []; S.log = []; S.win = null; S.fxl = [];
       S.decks = { var: shuffle(VAR_CARDS.map((c, i) => i)), mkt: shuffle(MKT_CARDS.map((c, i) => i)) };
       S.phase = "game"; S.startT = t; S.endAt = S.settings.mins ? t + S.settings.mins * 60000 : 0; S.turn = null; S.ev = null; S.evR = 0;
       addLog(S, "Bola rolando! Ordem: " + S.order.map(x => nm(S, x)).join(", "), "start", t);
@@ -597,6 +623,10 @@ function applyAction(S, a, pid, t) { useBoard(S);
     checkWin(S, t);
     return true;
   }
+  if (a.t === "pix") { // manda dinheiro para o parceiro
+    const m = mate(S, pid), v = Math.floor(+a.v || 0); if (!m || m.out || v < 1 || v > p.money) return false;
+    p.money -= v; gain(S, m, v, t); fx(S, { k: "pix", pid, to: m.pid, amt: v }, t); addLog(S, `${p.name} mandou ${money(v)} para ${m.name}`, "gain", t); return true;
+  }
   if (a.t === "bankrupt") { if (p.money >= 0) return false; bankrupt(S, p, t); return true; }
   if (a.t === "bid") {
     if (!T || T.step !== "auction") return false; const A = T.auc;
@@ -619,13 +649,13 @@ function applyAction(S, a, pid, t) { useBoard(S);
     afterLand(S, t); return true;
   }
   if (a.t === "takeover") {
-    if (T.step !== "takeover") return false; const i = p.pos, o = S.own[i]; if (!o || !canTake(S, i)) return false;
+    if (T.step !== "takeover") return false; const i = p.pos, o = S.own[i]; if (!o || !canTake(S, i) || same(S, o.pid, pid)) return false;
     const c = takeCost(S, i); if (p.money < c) return false; const old = o.pid;
     pay(S, p, old, c, t); fx(S, { k: "take", i, pid, from: old, amt: c }, t); giveProp(S, i, pid, t); addLog(S, `${p.name} RECOMPROU o ${BOARD[i].n} de ${nm(S, old)} por ${money(c)}!`, "take", t);
     afterLand(S, t); return true;
   }
   if (a.t === "upgrade") {
-    if (T.step !== "upgrade") return false; const i = p.pos, o = S.own[i]; if (!o || o.pid !== pid || o.lvl >= maxLvl(i)) return false;
+    if (T.step !== "upgrade") return false; const i = p.pos, o = S.own[i]; if (!o || !same(S, o.pid, pid) || o.lvl >= maxLvl(i)) return false;
     const c = upCost(i, o.lvl + 1); if (p.money < c) return false;
     pay(S, p, "bank", c, t); o.lvl++; o.inv = (o.inv || priceOf(i)) + c;
     fx(S, { k: "up", i, pid, lvl: o.lvl }, t); addLog(S, `${p.name} construiu ${o.lvl === 4 && BOARD[i].st ? "o " + BOARD[i].st : LEVELS[o.lvl]} no ${BOARD[i].n}${o.lvl === 4 ? " (agora ninguém recompra!)" : ""}`, "build", t);
@@ -634,7 +664,7 @@ function applyAction(S, a, pid, t) { useBoard(S);
   if (a.t === "skip") { if (T.step !== "takeover" && T.step !== "upgrade") return false; afterLand(S, t); return true; }
   if (a.t === "pass") { if (T.step !== "buy") return false; if (S.settings.leilao && alive(S).length > 1) startAuction(S, t); else afterLand(S, t); return true; }
   if (a.t === "penpick") {
-    if (T.step !== "pickpen") return false; const o = P(S, a.pid); if (!o || o.out || o.pid === pid) return false;
+    if (T.step !== "pickpen") return false; const o = P(S, a.pid); if (!o || o.out || same(S, o.pid, pid)) return false;
     penStart(S, o.pid, t); return true;
   }
   if (a.t === "end") { if (T.step !== "end" || p.money < 0) return false; nextTurn(S, t); return true; }
@@ -665,7 +695,7 @@ function gameTick(S, t) { useBoard(S);
   if (T.step === "roll") { if (p.jail && p.free) { p.free--; p.jail = false; p.jt = 0; addLog(S, `${p.name} usou o efeito suspensivo`, "jail", t); } roll(S, p, t); return true; }
   if (T.step === "buy") { applyAction(S, { t: "pass" }, p.pid, t); return true; }
   if (T.step === "takeover" || T.step === "upgrade") { afterLand(S, t); return true; }
-  if (T.step === "pickpen") { const o = alive(S).filter(x => x.pid !== p.pid); penStart(S, o[rnd(o.length)].pid, t); return true; }
+  if (T.step === "pickpen") { const o = alive(S).filter(x => !same(S, x.pid, p.pid)); penStart(S, o[rnd(o.length)].pid, t); return true; }
   if (T.step === "end") { nextTurn(S, t); return true; }
   return ch;
 }
@@ -679,7 +709,7 @@ function view(S, pid) { useBoard(S);
   return V;
 }
 
-if (false) module.exports = { DEF, newGame, applyAction, gameTick, view, P, patrimonio, rentOf, instantWin, ranking, propsOf, ownsGroup, groupIdx, penOver, sideSquares, takeCost, upCost, clubRent };
+if (false) module.exports = { DEF, newGame, applyAction, gameTick, view, P, patrimonio, rentOf, instantWin, ranking, propsOf, ownsGroup, groupIdx, penOver, sideSquares, takeCost, upCost, clubRent, same, mate };
 
 /* ===== Brasileirão Imobiliário: servidor das salas (Cloudflare Worker + Durable Object) =====
    Cada sala é um "Room": o jogo roda AQUI (dados, cartas, leilões, pênaltis). Os jogadores mandam

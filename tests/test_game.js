@@ -64,3 +64,13 @@ console.log("ok: 150 partidas", JSON.stringify(stats));
 { const keep = stats.fim; stats.fim = {}; for (let i = 0; i < 80; i++) game(12, { tab: 52 }); console.log("ok 52 casas:", 80, "partidas", JSON.stringify(stats.fim)); stats.fim = keep;
   const S = E.newGame("WXYZ", "p0", "Ana"); for (let i = 1; i < 10; i++) E.applyAction(S, { t: "join", name: "J" + i }, "p" + i, 1e12); E.applyAction(S, { t: "start" }, "p0", 1e12); ok(S.big === 1 && E.view(S, "p0") && global.BOARD.length === 52, "auto: 10 jogadores = 52 casas");
   const S2 = E.newGame("WXYQ", "p0", "Ana"); for (let i = 1; i < 6; i++) E.applyAction(S2, { t: "join", name: "J" + i }, "p" + i, 1e12); E.applyAction(S2, { t: "start" }, "p0", 1e12); E.view(S2, "p0"); ok(!S2.big && global.BOARD.length === 40, "auto: 6 jogadores = 40 casas"); }
+
+// duplas: parceiros somam estados, não pagam ingresso entre si e vencem juntos
+{ const t0 = 1e12, S = E.newGame("DUPL", "p0", "Ana"), h = (a, p) => E.applyAction(S, a, p || "p0", t0);
+  for (let i = 1; i < 5; i++) h({ t: "join", name: "J" + i }, "p" + i);
+  ok(h({ t: "set", k: "duo", v: 1 }), "liga duplas"); ok(!h({ t: "start" }), "5 jogadores não fecham duplas");
+  h({ t: "leave" }, "p4"); const old = E.P(S, "p0").team; ok(h({ t: "duoswap", pid: "p2" }), "trocar de dupla"); ok(E.same(S, "p0", "p2") && !E.same(S, "p0", "p1") && E.same(S, "p1", "p3"), "duplas depois da troca");
+  ok(h({ t: "start" }), "4 jogadores começam"); ok(!E.same(S, S.order[0], S.order[1]) && E.same(S, S.order[0], S.order[2]), "ordem alternada");
+  const g = E.groupIdx(0); g.forEach((i, k) => { S.own[i] = { pid: k ? "p2" : "p0", lvl: 1, inv: 100 }; }); ok(E.ownsGroup(S, "p0", 0) && E.ownsGroup(S, "p2", 0) && !E.ownsGroup(S, "p1", 0), "estado soma a dupla");
+  const a = E.P(S, "p0"), b = E.P(S, "p2"); ok(h({ t: "pix", v: 100 }) && a.money === 1400 && b.money === 1600 && !h({ t: "pix", v: 99999 }), "pix"); }
+{ const keep = stats.fim; stats.fim = {}; for (let i = 0; i < 120; i++) { const S = game([4, 6, 8, 12][i % 4], { duo: 1, mins: i % 2 ? 60 : 30, inst: i % 3 ? 1 : 0 }); ok(S.win.pids.length === 2 && E.same(S, S.win.pids[0], S.win.pids[1]), "dupla vence junta"); } console.log("ok duplas: 120 partidas", JSON.stringify(stats.fim)); stats.fim = keep; }

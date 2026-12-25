@@ -52,6 +52,9 @@ Quando estiver devendo, você pode vender propriedades para o banco por metade d
 ## Negociações (opcional)
 Se a sala ligar as negociações, dá para propor trocas de clubes e dinheiro com outro jogador. Troca que daria a vitória na hora para alguém não vale.
 
+## Duplas (opcional)
+De 4 a 16 jogadores, em número par. Cada um tem o seu dinheiro e os seus clubes, mas estados, Litoral, patrocínios e linhas contam somando os dois. Parceiro não paga ingresso para parceiro, pode pagar a obra no clube dele e mandar dinheiro. No fim do tempo vale a soma da dupla.
+
 ## Como ganhar
 - **Vitória na hora**: fechar os **4 clubes do Litoral**, **uma linha inteira** do tabuleiro ou **3 estados** completos.
 - **Por tempo**: se ninguém fechar antes, quando o tempo acabar vence quem tem **mais dinheiro** (ou maior patrimônio, se o anfitrião escolher).
