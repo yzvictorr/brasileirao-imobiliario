@@ -64,4 +64,6 @@ De 4 a 16 jogadores, em número par. Cada um tem o seu dinheiro e os seus clubes
 Dinheiro inicial, vitória na hora (sim/não), duração da partida (30 min a 2 h, ou sem limite), critério do fim do tempo, tempo por jogada, bicho na Concentração, leilão e negociações.
 
 ## Fim da partida
+Quando alguém fica sem dinheiro, a falência ganha uma cena de tela cheia, com a camisa rasgando ao meio. O campeão também tem a sua: troféu 3D, confete e fanfarra. Um toque pula a cena.
+
 No fim da partida, o botão **Mandar o resultado no WhatsApp** gera uma imagem com a classificação e as propriedades de quem venceu. Na primeira partida, dicas curtas aparecem na hora certa (dá para desligar).
