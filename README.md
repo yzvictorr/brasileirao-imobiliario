@@ -4,6 +4,8 @@ O clássico jogo de tabuleiro de comprar e construir, com a cara do futebol bras
 
 🌐 **Jogar:** https://brasileirao-imobiliario.vercel.app
 
+🧱 **Todos os jogos da turma:** https://central-da-resenha.vercel.app (o botão no topo da página inicial leva até lá)
+
 ## Como funciona
 - Na sua vez, você rola os dados e anda pelo tabuleiro de 40 casas. Toda **volta completa** vale R$ 200 de bônus.
 - Caiu num clube, estádio ou patrocínio sem dono? Pode comprar. Se não quiser, ele vai a **leilão ao vivo** para a sala toda.

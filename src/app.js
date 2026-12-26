@@ -797,7 +797,7 @@ function topBar() {
   const mob = isMobile();
   const code = S ? `<span class="chip">${mob ? "" : "Sala "}<b>${codeTxt(S.code)}</b><button class="btn sm ghost icb" data-a="copy" title="Copiar o link da sala">${ic("link")}${mob ? "" : " Link"}</button></span>` : "";
   const my = me(), money = S && S.phase === "game" && my && !my.out ? `<span class="chip mym" style="--c:${my.color}">${ic("coin")}<b class="num ${my.money < 0 ? "bad" : ""}">${fm(my.money)}</b></span>` : "";
-  return `<header class="top"><div class="wrap"><div class="brand" data-a="home">${LOGO}${S && mob ? "" : `<span>Brasileirão <b>Imobiliário</b></span>`}</div>${code}${money}<span class="spacer"></span>
+  return `<header class="top"><div class="wrap"><div class="brand" data-a="home">${LOGO}${S && mob ? "" : `<span>Brasileirão <b>Imobiliário</b></span>`}</div>${centralBt()}${code}${money}<span class="spacer"></span>
     ${S && mob ? "" : `${thmBtn()}<button class="btn sm ghost icb ${UI.streamer ? "on" : ""}" data-a="streamer" title="Modo streamer (esconde o código da sala)">${ico(UI.streamer ? "olhox" : "olho")}</button><button class="btn sm ghost icb" data-a="mute" title="Som">${ic(UI.mute ? "mute" : "sound")}</button>`}<button class="btn sm ghost icb" data-a="rules" title="Regras">${ic("help")}${mob ? "" : " Regras"}</button>
     ${S ? `<button class="btn sm ${UI.leaveAsk ? "red" : "ghost"} icb" data-a="leave" title="Sair da sala">${ic("exit")}${UI.leaveAsk ? " Sair mesmo?" : mob ? "" : " Sair"}</button>` : ""}</div></header>`;
 }
