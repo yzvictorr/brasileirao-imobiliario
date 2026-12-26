@@ -67,3 +67,6 @@ Dinheiro inicial, vitória na hora (sim/não), duração da partida (30 min a 2 
 Quando alguém fica sem dinheiro, a falência ganha uma cena de tela cheia, com a camisa rasgando ao meio. O campeão também tem a sua: troféu 3D, confete e fanfarra. Um toque pula a cena.
 
 No fim da partida, o botão **Mandar o resultado no WhatsApp** gera uma imagem com a classificação e as propriedades de quem venceu. Na primeira partida, dicas curtas aparecem na hora certa (dá para desligar).
+
+## Logo
+O estádio com refletores sobre as cores das casas do tabuleiro. O desenho fica em `src/app.js` (`MARCA` e `LOGO`) e os ícones em `src/icons/` e `docs/`.
