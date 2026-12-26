@@ -3,15 +3,15 @@
 
 // grupos (os "estados"): quem completa um grupo pode construir
 const GROUPS = [
-  { id: 0, name: "Goiás", color: "#9a5b34" },
-  { id: 1, name: "Nordeste", color: "#7cd1f5" },
-  { id: 2, name: "Paraná", color: "#e0489b" },
-  { id: 3, name: "Rio Grande do Sul", color: "#f7941d" },
-  { id: 4, name: "Minas Gerais", color: "#ef3b36" },
-  { id: 5, name: "Rio de Janeiro", color: "#ffd42a" },
-  { id: 6, name: "São Paulo", color: "#1fb25a" },
-  { id: 7, name: "Os Gigantes", color: "#2f6fe0" },
-  { id: 8, name: "Os Gringos", color: "#7d3fa8", big: 1 }
+  { id: 0, name: "Goiás", uf: "GO", color: "#8a5529" },
+  { id: 1, name: "Nordeste", uf: "NE", color: "#35c4f2" },
+  { id: 2, name: "Paraná", uf: "PR", color: "#ff6fb8" },
+  { id: 3, name: "Rio Grande do Sul", uf: "RS", color: "#ff8412" },
+  { id: 4, name: "Minas Gerais", uf: "MG", color: "#d3122a" },
+  { id: 5, name: "Rio de Janeiro", uf: "RJ", color: "#ffd800" },
+  { id: 6, name: "São Paulo", uf: "SP", color: "#0f9d4b" },
+  { id: 7, name: "Os Gigantes", uf: "★★", color: "#1c3fb8" },
+  { id: 8, name: "Os Gringos", uf: "EXT", color: "#7b2cbf", big: 1 }
 ];
 // cada clube tem o seu preço. big = clube grande (⭐): ingresso 25% mais caro
 // st = estádio do clube (é o nome do nível máximo). r = arena retangular (senão, estádio oval)
@@ -39,7 +39,7 @@ const BOARD_STD = [
   { k: "mkt", n: "Mercado da Bola" },
   club("Grêmio", "GRE", "#0d80bf", "#151515", 3, 200, 1, "Arena do Grêmio", 1),
   club("Internacional", "INT", "#e30613", "#ffffff", 3, 210, 1, "Beira-Rio"),
-  { k: "park", n: "Concentração", s: "Descanso" },
+  { k: "copa", n: "Copa do Mundo", s: "Escolha a sede" },
   club("América-MG", "AME", "#00843d", "#151515", 4, 210, 0, "Independência", 1),
   { k: "var", n: "VAR" },
   club("Cruzeiro", "CRU", "#0033a0", "#ffffff", 4, 240, 1, "Mineirão"),
@@ -49,7 +49,7 @@ const BOARD_STD = [
   club("Botafogo", "BOT", "#151515", "#ffffff", 5, 280, 1, "Nilton Santos"),
   { k: "util", n: "Material Esportivo", s: "MAT", price: 150 },
   club("Fluminense", "FLU", "#8a1538", "#00613c", 5, 280, 1, "Maracanã"),
-  { k: "gojail", n: "Expulso!", s: "Vá para o STJD" },
+  { k: "park", n: "Viagem", s: "Escolha o destino" },
   club("Bragantino", "RBB", "#ffffff", "#d6001c", 6, 280, 0, "Nabi Abi Chedid"),
   club("São Paulo", "SAO", "#e30613", "#151515", 6, 320, 1, "Morumbis"),
   { k: "mkt", n: "Mercado da Bola" },
@@ -57,7 +57,7 @@ const BOARD_STD = [
   lit("Ceará", "CEA", "#151515", "#ffffff", "Fortaleza", "Arena Castelão"),
   { k: "var", n: "VAR" },
   club("Palmeiras", "PAL", "#006437", "#ffffff", 7, 380, 1, "Allianz Parque", 1),
-  { k: "tax", n: "Multa da CBF", amt: 100 },
+  { k: "gojail", n: "Expulso!", s: "Vá para o STJD" },
   club("Flamengo", "FLA", "#c8102e", "#151515", 7, 420, 1, "Maracanã")
 ];
 // tabuleiro grande (52 casas) para salas com 9 jogadores ou mais: 9 clubes a mais e 3 casas especiais
@@ -69,10 +69,10 @@ const BOARD_BIG = (() => {
     S("Náutico"), vr, S("Bahia"), club("Santa Cruz", "SCZ", "#151515", "#d6001c", 1, 115, 0, "Arruda"), S("Fortaleza"), Object.assign({}, mkt),
     S("STJD"), S("Operário-PR"), S("Patrocínio Master"), S("Coritiba"), club("Paraná", "PAR", "#0033a0", "#d6001c", 2, 150, 0, "Vila Capanema"), S("Athletico-PR"), S("Sport"),
     S("Juventude"), Object.assign({}, mkt), club("Caxias", "CAX", "#8a1538", "#ffffff", 3, 190, 0, "Centenário"), S("Grêmio"), S("Internacional"), Object.assign({}, vr),
-    S("Concentração"), S("América-MG"), Object.assign({}, vr), S("Cruzeiro"), S("Atlético-MG"), S("Vitória"), S("Vasco"), S("Botafogo"), S("Material Esportivo"),
+    S("Copa do Mundo"), S("América-MG"), Object.assign({}, vr), S("Cruzeiro"), S("Atlético-MG"), S("Vitória"), S("Vasco"), S("Botafogo"), S("Material Esportivo"),
     S("Fluminense"), club("Benfica", "BEN", "#e30613", "#ffffff", 8, 300, 1, "Estádio da Luz"), Object.assign({}, mkt), club("Porto", "POR", "#0055a4", "#ffffff", 8, 310, 1, "Estádio do Dragão"),
-    S("Expulso!"), S("Bragantino"), club("Ponte Preta", "PON", "#151515", "#ffffff", 6, 300, 0, "Moisés Lucarelli"), S("São Paulo"), Object.assign({}, mkt), S("Corinthians"), S("Ceará"),
-    Object.assign({}, vr), club("Boca Juniors", "BOC", "#0033a0", "#ffd200", 8, 390, 1, "La Bombonera"), club("River Plate", "RIV", "#ffffff", "#d6001c", 8, 400, 1, "Monumental", 1), S("Palmeiras"), S("Multa da CBF"), S("Flamengo")
+    S("Viagem"), S("Bragantino"), club("Ponte Preta", "PON", "#151515", "#ffffff", 6, 300, 0, "Moisés Lucarelli"), S("São Paulo"), Object.assign({}, mkt), S("Corinthians"), S("Ceará"),
+    Object.assign({}, vr), club("Boca Juniors", "BOC", "#0033a0", "#ffd200", 8, 390, 1, "La Bombonera"), club("River Plate", "RIV", "#ffffff", "#d6001c", 8, 400, 1, "Monumental", 1), S("Palmeiras"), S("Expulso!"), S("Flamengo")
   ];
 })();
 // qual tabuleiro vale agora: chame useBoard(S) antes de usar BOARD (um jogo por vez em cada processo)
@@ -134,21 +134,43 @@ const STADIUMS = {
   "Alfredo Jaconi": { type: "box", ext: "#d9dde2", corners: 0, towers: 1, small: 1, seats: ["#00873e", "#ffffff"],
     sides: { b: { d: 2, roof: 1 }, t: { d: 2 }, l: { d: 2 }, r: { d: 1 } } },
   "Nabi Abi Chedid": { type: "box", ext: "#e6e6e6", corners: 0, towers: 1, small: 1, seats: ["#ffffff", "#d6001c"],
-    sides: { b: { d: 2, roof: 1 }, t: { d: 2 }, l: { d: 1 }, r: { d: 1 } } }
+    sides: { b: { d: 2, roof: 1 }, t: { d: 2 }, l: { d: 1 }, r: { d: 1 } } },
+  // tabuleiro grande (a partir de fotos): arcC = cor dos arcos, teto = cor da cobertura
+  "Estádio da Luz": { type: "bowl", tiers: 2, roof: "membrane", seats: ["#d6262b", "#b91c22"], ext: "#8f1a20", pillars: "plain", arches: 1, arcC: "#e0262e" },
+  "Estádio do Dragão": { type: "bowl", tiers: 2, roof: "partial", seats: ["#1f49b6", "#17388f"], ext: "#eef1f6", glass: 1 },
+  "La Bombonera": { type: "box", ext: "#0b3a8f", corners: 1, seats: ["#f7c600", "#0b3a8f"],
+    sides: { b: { d: 1 }, t: { d: 4 }, l: { d: 4 }, r: { d: 4 } }, facade: { side: "b", kind: "boca" } },
+  "Monumental": { type: "bowl", tiers: 2, roof: "none", seats: ["#f4f4f2", "#d6262b", "#f4f4f2"], sectors: 1, ext: "#e4e0d8", pillars: "plain", red: 1 },
+  "Arruda": { type: "bowl", tiers: 2, roof: "none", seats: ["#c9ccd1", "#c81d25", "#1a1a1a", "#ffffff"], sectors: 1, ext: "#c4c6ca", pillars: "y", towers: 1 },
+  "Moisés Lucarelli": { type: "box", ext: "#f5f5f3", corners: 1, small: 1, towers: 1, seats: ["#c9ccd1", "#1a1a1a"],
+    sides: { b: { d: 3 }, t: { d: 2, roof: 1 }, l: { d: 2 }, r: { d: 2 } }, facade: { side: "b", kind: "vigia" } },
+  "Vila Capanema": { type: "box", ext: "#e8edf3", corners: 0, small: 1, towers: 1, seats: ["#1d4fa8", "#d6001c"],
+    sides: { b: { d: 2, roof: 1 }, t: { d: 3, roof: 1 }, l: { d: 2 }, r: { d: 0 } }, facade: { side: "b", kind: "glass" } },
+  "Centenário": { type: "box", ext: "#d8dadd", corners: 1, small: 1, towers: 1, seats: ["#2b86bd", "#8a1538"], sectors: 1,
+    sides: { b: { d: 2, roof: 1 }, t: { d: 3 }, l: { d: 2 }, r: { d: 2 } } },
+  "OBA": { type: "box", ext: "#c81d25", corners: 0, small: 1, towers: 1, seats: ["#d6001c", "#ffffff"],
+    sides: { b: { d: 1 }, t: { d: 2, roof: 1 }, l: { d: 1 }, r: { d: 1 } } }
 };
 // escudos: mesmo esquema do Prancheta FC (imagem do Transfermarkt pelo ID do clube)
 const TM = {"BEN": 294, "POR": 720, "BOC": 189, "RIV": 209, "ACG": 15172, "GOI": 3197, "SAN": 221, "NAU": 2646, "BAH": 10010, "FOR": 10870, "OPE": 27214, "CFC": 776, "CAP": 679, "SPT": 8718, "JUV": 10492, "GRE": 210, "INT": 6600, "AME": 2863, "CRU": 609, "CAM": 330, "VIT": 2125, "VAS": 978, "BOT": 537, "FLU": 2462, "RBB": 8793, "SAO": 585, "COR": 199, "CEA": 2029, "PAL": 1023, "FLA": 614};
 const LEVELS = ["", "Campinho", "Estádio de Bairro", "Estádio", "Arena Monumental"];
+// dinheiro: cada unidade do motor vale R$ 10 mil (100 = R$ 1 mi)
+const UNID = 10;
+function reais(n) { const v = Math.abs(Math.round(n)); return "R$ " + (v < 100 ? v * UNID + (v ? " mil" : "") : String(v / 100).replace(".", ",") + " mi"); }
 const RENT_MULT = [0, 0.15, 0.45, 1, 2];      // ingresso = preço × isso (×1,25 clube grande, ×2 estado completo)
 const UP_MULT = [0, 0, 0.6, 0.9, 1.2];        // custo para subir para o nível (× preço)
 const TAKEOVER = 1.5;                         // recompra = 1,5 × tudo o que foi investido na casa
-const LAP_BONUS = 200;                        // bônus por volta completa
-const LIT_RENT = [25, 50, 100, 200];
+const FLY_FEE = 200, LUZ_N = 3; // passagem da Viagem e rodadas sem luz
+const LAP_BONUS = 300;                        // bônus por volta completa
+const LIT_RENT = [30, 70, 150, 300];
 
 /* cartas: f = efeito (o motor sabe ler)
    mv: avança até a casa | back: volta n casas | jail: vai pro STJD | free: efeito suspensivo
-   in/out: recebe/paga do banco | each: recebe de cada (negativo = paga a cada) | rep: reforma (por estrutura, por arena)
+   in/out: recebe/paga do banco | each: recebe de cada (negativo = paga a cada) | rep: reforma (por estrutura, por arena) | hit: ataque a um estádio (demo = perde um nível, luz = sem ingresso por LUZ_N rodadas)
    nlit / nutil: avança até o Litoral / Patrocínio mais próximo | pen: disputa de pênaltis */
+const CUP_CARD = { t: "Classificado para a Copa!", d: "Avance até a casa Copa do Mundo e escolha a sede. Se passar pela Largada, receba o bônus da volta.", f: { mv: 20 } };
+const LUZ_CARD = { t: "Apagão no estádio!", d: "Corte a luz de um estádio adversário. Ele não cobra ingresso por 3 rodadas.", f: { hit: "luz" } };
+const DEMO_CARD = { t: "Estádio interditado!", d: "Escolha um estádio adversário para demolir um nível. Vale até contra o nível 4.", f: { hit: "demo" } };
 const VAR_CARDS = [
   { t: "Contra-ataque fulminante!", d: "Avance até a Largada e receba o bônus da volta.", f: { mv: 0 } },
   { t: "Jogo na Vila", d: "Avance até o Santos. Se passar pela Largada, receba o bônus da volta.", f: { mv: 5 } },
@@ -157,33 +179,35 @@ const VAR_CARDS = [
   { t: "Gol anulado pelo VAR", d: "Volte 3 casas.", f: { back: 3 } },
   { t: "Cartão vermelho direto!", d: "Vá direto para o STJD, sem passar pela Largada.", f: { jail: 1 } },
   { t: "Efeito suspensivo", d: "Guarde esta carta: ela tira você do STJD de graça.", f: { free: 1 } },
-  { t: "Pênalti a favor!", d: "Receba R$ 150.", f: { in: 150 } },
-  { t: "Melhor em campo", d: "Receba R$ 50 de prêmio.", f: { in: 50 } },
-  { t: "Reforma dos estádios", d: "Pague R$ 30 por nível de estádio acima do Campinho e R$ 100 por Arena Monumental.", f: { rep: [30, 100] } },
-  { t: "Atraso pra entrar em campo", d: "Multa de R$ 15.", f: { out: 15 } },
-  { t: "Eleito capitão do time", d: "Pague R$ 50 a cada jogador.", f: { each: -50 } },
-  { t: "Disputa de pênaltis!", d: "Escolha um adversário. Quem vencer leva R$ 150 do outro.", f: { pen: 150 } },
+  { t: "Pênalti a favor!", d: "Receba R$ 2 mi.", f: { in: 200 } },
+  { t: "Melhor em campo", d: "Receba R$ 1 mi de prêmio.", f: { in: 100 } },
+  { t: "Reforma dos estádios", d: "Pague R$ 300 mil por nível de estádio acima do Campinho e R$ 1 mi por estádio nível 4.", f: { rep: [30, 100] } },
+  { t: "Atraso pra entrar em campo", d: "Multa de R$ 300 mil.", f: { out: 30 } },
+  { t: "Eleito capitão do time", d: "Pague R$ 300 mil a cada jogador.", f: { each: -30 } },
+  { t: "Disputa de pênaltis!", d: "Escolha um adversário. Quem vencer leva R$ 2 mi do outro.", f: { pen: 200 } },
   { t: "Final no Allianz", d: "Avance até o Palmeiras.", f: { mv: 37 } },
   { t: "Clássico no Beira-Rio", d: "Avance até o Internacional. Se passar pela Largada, receba o bônus da volta.", f: { mv: 19 } },
-  { t: "Disputa de pênaltis!", d: "Escolha um adversário. Quem vencer leva R$ 150 do outro.", f: { pen: 150 } }
+  { t: "Disputa de pênaltis!", d: "Escolha um adversário. Quem vencer leva R$ 2 mi do outro.", f: { pen: 200 } },
+  CUP_CARD, DEMO_CARD, LUZ_CARD
 ];
 const MKT_CARDS = [
   { t: "Bicho pela vitória", d: "Avance até a Largada e receba o bônus da volta.", f: { mv: 0 } },
-  { t: "Erro na folha a seu favor", d: "Receba R$ 200.", f: { in: 200 } },
-  { t: "Departamento médico", d: "Pague R$ 50.", f: { out: 50 } },
-  { t: "Venda de camisas", d: "Receba R$ 50.", f: { in: 50 } },
+  { t: "Erro na folha a seu favor", d: "Receba R$ 3 mi.", f: { in: 300 } },
+  { t: "Departamento médico", d: "Pague R$ 1 mi.", f: { out: 100 } },
+  { t: "Venda de camisas", d: "Receba R$ 1 mi.", f: { in: 100 } },
   { t: "Efeito suspensivo", d: "Guarde esta carta: ela tira você do STJD de graça.", f: { free: 1 } },
   { t: "Briga no vestiário", d: "Vá direto para o STJD, sem passar pela Largada.", f: { jail: 1 } },
-  { t: "Bilheteria do clássico", d: "Receba R$ 50 de cada jogador.", f: { each: 50 } },
-  { t: "Meta batida", d: "Receba R$ 100 de bônus.", f: { in: 100 } },
-  { t: "Restituição de imposto", d: "Receba R$ 20.", f: { in: 20 } },
-  { t: "Aniversário no vestiário", d: "Receba R$ 10 de cada jogador.", f: { each: 10 } },
-  { t: "Seguro dos jogadores", d: "Receba R$ 100.", f: { in: 100 } },
-  { t: "Lesão grave no elenco", d: "Pague R$ 100 de tratamento.", f: { out: 100 } },
-  { t: "Escolinha de futebol", d: "Pague R$ 50 de mensalidade.", f: { out: 50 } },
-  { t: "Consultoria de scout", d: "Receba R$ 25.", f: { in: 25 } },
-  { t: "Vistoria dos bombeiros", d: "Pague R$ 40 por nível de estádio acima do Campinho e R$ 120 por Arena Monumental.", f: { rep: [40, 120] } },
-  { t: "Prêmio da Copa do Brasil", d: "Receba R$ 100.", f: { in: 100 } }
+  { t: "Bilheteria do clássico", d: "Receba R$ 500 mil de cada jogador.", f: { each: 50 } },
+  { t: "Meta batida", d: "Receba R$ 1,5 mi de bônus.", f: { in: 150 } },
+  { t: "Restituição de imposto", d: "Receba R$ 500 mil.", f: { in: 50 } },
+  { t: "Aniversário no vestiário", d: "Receba R$ 200 mil de cada jogador.", f: { each: 20 } },
+  { t: "Seguro dos jogadores", d: "Receba R$ 1,5 mi.", f: { in: 150 } },
+  { t: "Lesão grave no elenco", d: "Pague R$ 1,5 mi de tratamento.", f: { out: 150 } },
+  { t: "Escolinha de futebol", d: "Pague R$ 500 mil de mensalidade.", f: { out: 50 } },
+  { t: "Consultoria de scout", d: "Receba R$ 500 mil.", f: { in: 50 } },
+  { t: "Vistoria dos bombeiros", d: "Pague R$ 400 mil por nível de estádio acima do Campinho e R$ 1,2 mi por estádio nível 4.", f: { rep: [40, 120] } },
+  { t: "Prêmio da Copa do Brasil", d: "Receba R$ 2 mi.", f: { in: 200 } },
+  CUP_CARD, DEMO_CARD, LUZ_CARD
 ];
 
-if (typeof module !== "undefined") module.exports = { GROUPS, BOARD, BOARD_STD, BOARD_BIG, SIDE, JAIL, LITS, UTILS, useBoard, boardOf, sqOfStd, LEVELS, LIT_RENT, RENT_MULT, UP_MULT, TAKEOVER, LAP_BONUS, VAR_CARDS, MKT_CARDS };
+if (typeof module !== "undefined") module.exports = { GROUPS, BOARD, BOARD_STD, BOARD_BIG, SIDE, JAIL, LITS, UTILS, useBoard, boardOf, sqOfStd, LEVELS, LIT_RENT, reais, RENT_MULT, UP_MULT, TAKEOVER, LAP_BONUS, FLY_FEE, LUZ_N, VAR_CARDS, MKT_CARDS };

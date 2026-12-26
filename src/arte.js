@@ -1,194 +1,143 @@
-/* ===== Brasileirão Imobiliário: desenhos animados dos estádios (um para cada nível) =====
-   stadium(lvl, a, b) devolve um SVG. a/b = cores do clube. As animações ficam no imob.css (.st-*). */
-function stadium(lvl, a, b, cls, shape) {
-  a = a || "#19c37d"; b = b || "#ffffff";
-  const dark = c => /^#(0|1|2)/i.test(c) || c === "#151515";
-  const seat = dark(a) ? b : a, seat2 = dark(a) ? a : b;
-  const pitch = `<polygon points="24,34 96,34 106,66 14,66" fill="#2fae5f"/>
-    <polygon points="33,34 42,34 40,66 28,66" fill="#36bd69"/><polygon points="51,34 60,34 60,66 47,66" fill="#36bd69"/><polygon points="69,34 78,34 80,66 70,66" fill="#36bd69"/><polygon points="87,34 96,34 106,66 93,66" fill="#36bd69" opacity=".6"/>
-    <polygon points="24,34 96,34 106,66 14,66" fill="none" stroke="#fff" stroke-width="1.1" opacity=".9"/>
-    <path d="M60 34V66" stroke="#fff" stroke-width="1" opacity=".9"/><ellipse cx="60" cy="50" rx="8" ry="4.5" fill="none" stroke="#fff" stroke-width="1" opacity=".9"/>
-    <path d="M19.5 44.5h6l-1.4 10h-6.6z M100.5 44.5h-6l1.4 10h6.6z" fill="none" stroke="#fff" stroke-width=".9" opacity=".8"/>`;
-  const goals = `<path d="M16 46v8M16 46l-4 1.5v8.5l4-2" stroke="#fff" stroke-width="1.3" fill="rgba(255,255,255,.25)"/><path d="M104 46v8M104 46l4 1.5v8.5l-4-2" stroke="#fff" stroke-width="1.3" fill="rgba(255,255,255,.25)"/>`;
-  const shadow = r => `<ellipse cx="60" cy="72" rx="${r}" ry="7" fill="rgba(0,0,0,.28)"/>`;
-  const pole = (x, top, on, bot) => `<path d="M${x} ${bot || 68}V${top}" stroke="#7d8aa3" stroke-width="1.6"/><rect x="${x - 4}" y="${top - 4}" width="8" height="4.5" rx="1" fill="#3a4766"/>
-    ${on ? `<circle class="st-flk" cx="${x}" cy="${top - 2}" r="6.5" fill="#fff6c8" opacity=".55"/><rect x="${x - 3.4}" y="${top - 3.4}" width="6.8" height="3" rx=".8" fill="#fffbe6"/>` : `<rect x="${x - 3.4}" y="${top - 3.4}" width="6.8" height="3" rx=".8" fill="#c9c2a2"/>`}`;
-  const flag = (x, y, c, d) => `<path d="M${x} ${y}v-11" stroke="#dfe6f2" stroke-width="1"/><path class="st-wave" style="animation-delay:${d || 0}s" d="M${x} ${y - 11}q4 -1.5 8 0t0 5q-4 1.5-8 0z" fill="${c}"/>`;
-  const crowd = (pts, d) => pts.map(([x, y], k) => `<circle class="st-tw" style="animation-delay:${((k * 37) % 17) / 10 + (d || 0)}s" cx="${x}" cy="${y}" r="1" fill="${["#fff", "#ffd42a", seat2, "#ff7a8a"][k % 4]}"/>`).join("");
-  let svg = "";
-  if (lvl <= 1) { // Campinho de terra e grama: traves, bola quicando e uma árvore
-    svg = shadow(50) + `<polygon points="20,32 100,32 110,68 10,68" fill="#b98a52"/>` + pitch + goals +
-      `<g class="st-ball"><circle cx="64" cy="54" r="2.6" fill="#fff" stroke="#1b2233" stroke-width=".7"/></g>
-      <circle cx="104" cy="26" r="7" fill="#2f8f4e"/><circle cx="99" cy="29" r="5" fill="#3aa75c"/><path d="M104 32v8" stroke="#7a5532" stroke-width="2"/>
-      <rect x="30" y="26" width="16" height="3" rx="1" fill="#8b6a46"/><path d="M32 29v4M44 29v4" stroke="#8b6a46" stroke-width="1.2"/>`;
-  } else if (lvl === 2) { // Estádio de bairro: uma arquibancada, alambrado e 2 postes
-    svg = shadow(54) + `<polygon points="10,30 110,30 114,70 6,70" fill="#24563c"/>
-      <polygon points="18,32 102,32 98,14 22,14" fill="#c7ccd6"/>
-      ${[0, 1, 2, 3].map(k => `<polygon points="${19 + k},${30 - k * 4} ${101 - k},${30 - k * 4} ${100.5 - k},${28 - k * 4} ${19.5 + k},${28 - k * 4}" fill="${k % 2 ? seat : seat2}" opacity=".95"/>`).join("")}
-      ${crowd([[30, 27], [38, 23], [46, 27], [54, 19], [62, 27], [70, 23], [78, 27], [86, 19], [92, 23], [26, 19]])}` + pitch + goals +
-      `<path d="M8 68 14 34M112 68 106 34" stroke="#9aa6bb" stroke-width=".8" stroke-dasharray="1.5 1.5"/>` + pole(8, 12, true) + pole(112, 12, true) + flag(60, 14, seat);
-  } else if (lvl === 3) { // Estádio: arquibancadas dos dois lados, 4 refletores, bandeiras e torcida
-    svg = shadow(58) + `<polygon points="6,26 114,26 118,72 2,72" fill="#1b2b44"/>
-      <polygon points="12,32 108,32 104,10 16,10" fill="${seat}"/><polygon points="16,10 104,10 103,7 17,7" fill="#e9edf5"/>
-      ${[0, 1, 2, 3, 4].map(k => `<path d="M${13 + k * .8} ${29 - k * 4.2}H${107 - k * .8}" stroke="${k % 2 ? "#ffffff" : seat2}" stroke-width=".7" opacity=".45"/>`).join("")}
-      <polygon points="4,70 116,70 110,64 10,64" fill="${seat}"/><polygon points="4,70 116,70 116,74 4,74" fill="${seat2}"/>
-      <polygon points="8,32 14,64 6,66 2,30" fill="${seat2}" opacity=".9"/><polygon points="112,32 106,64 114,66 118,30" fill="${seat2}" opacity=".9"/>
-      ${crowd([[22, 27], [30, 23], [38, 19], [46, 15], [54, 27], [62, 23], [70, 19], [78, 15], [86, 27], [94, 23], [100, 19], [26, 15], [58, 13], [90, 13], [18, 67], [40, 67], [62, 67], [84, 67], [104, 67]])}` + pitch + goals +
-      pole(4, 6, true) + pole(116, 6, true) + pole(24, 0, true, 9) + pole(96, 0, true, 9) + flag(44, 8, seat2, .2) + flag(70, 8, seat, .5) +
-      `<rect x="52" y="1.5" width="16" height="7" rx="1.2" fill="#0b1426" stroke="#3a4766" stroke-width=".6"/><text x="60" y="7" font-size="5" text-anchor="middle" fill="#ffd42a" font-family="Arial" font-weight="900" class="st-tw">GOL</text>`;
-  } else if (shape === "r") { // nível máximo, arena retangular (Allianz, Neo Química, Arena MRV...)
-    const beams = `<g class="st-beam" style="transform-origin:14px 12px"><polygon points="14,12 -4,-28 6,-30" fill="rgba(255,246,200,.18)"/></g><g class="st-beam r" style="transform-origin:106px 12px"><polygon points="106,12 124,-28 114,-30" fill="rgba(255,246,200,.18)"/></g>`;
-    const fw = (x, y, c, d) => `<g class="st-fw" style="animation-delay:${d}s;transform-origin:${x}px ${y}px">${[0, 45, 90, 135, 180, 225, 270, 315].map(r => `<path d="M${x} ${y}l${(Math.cos(r * Math.PI / 180) * 6).toFixed(1)} ${(Math.sin(r * Math.PI / 180) * 6).toFixed(1)}" stroke="${c}" stroke-width="1.1" stroke-linecap="round"/>`).join("")}</g>`;
-    svg = beams + fw(10, 2, "#ffd42a", 0) + fw(110, 0, "#ff7a8a", .7) + fw(60, -6, "#7cd1f5", 1.3) + `<ellipse cx="60" cy="76" rx="62" ry="8" fill="rgba(0,0,0,.35)"/>
-      <rect x="2" y="16" width="116" height="60" rx="12" fill="${seat2}"/><rect x="2" y="13" width="116" height="60" rx="12" fill="${seat}"/>
-      <rect x="9" y="19" width="102" height="48" rx="7" fill="${seat2}" opacity=".85"/>
-      ${[0, 1, 2].map(k => `<rect x="${12 + k * 3}" y="${21 + k * 2.5}" width="${96 - k * 6}" height="${44 - k * 5}" rx="5" fill="none" stroke="${k % 2 ? "#fff" : seat}" stroke-width=".6" opacity=".4"/>`).join("")}
-      ${crowd([[16, 24], [28, 22], [40, 22], [52, 22], [64, 22], [76, 22], [88, 22], [100, 24], [104, 36], [104, 50], [100, 62], [86, 64], [72, 64], [58, 64], [44, 64], [30, 64], [16, 62], [14, 44], [34, 21], [82, 21]], .3)}
-      <rect x="26" y="31" width="68" height="25" rx="2" fill="#2fae5f"/>${[0, 1, 2, 3].map(k => `<rect x="${26 + k * 17}" y="31" width="8.5" height="25" fill="#36bd69"/>`).join("")}
-      <rect x="28" y="33" width="64" height="21" fill="none" stroke="#fff" stroke-width=".8" opacity=".85"/><path d="M60 33v21" stroke="#fff" stroke-width=".8" opacity=".85"/><ellipse cx="60" cy="43.5" rx="5" ry="4" fill="none" stroke="#fff" stroke-width=".8"/>
-      <rect x="2" y="13" width="116" height="60" rx="12" fill="none" stroke="rgba(230,240,255,.6)" stroke-width="4"/>
-      <rect class="st-led" x="2" y="13" width="116" height="60" rx="12" fill="none" stroke="#ffd42a" stroke-width="1.3" stroke-dasharray="3 5"/>
-      <rect x="47" y="1" width="26" height="11" rx="1.5" fill="#0b1426" stroke="#e9edf5" stroke-width=".8"/><text class="st-tw" x="60" y="9" font-size="6.5" text-anchor="middle" fill="#ffd42a" font-family="Arial" font-weight="900">4×0</text>
-      <path d="M60 -9l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="#ffd42a" stroke="#b3800f" stroke-width=".6" class="st-star"/>`;
-  } else { // Arena Monumental: anel completo, cobertura com LED, telão, canhões de luz e fogos
-    const beams = `<g class="st-beam" style="transform-origin:22px 8px"><polygon points="22,8 4,-30 14,-32" fill="rgba(255,246,200,.18)"/></g><g class="st-beam r" style="transform-origin:98px 8px"><polygon points="98,8 116,-30 106,-32" fill="rgba(255,246,200,.18)"/></g>`;
-    const fw = (x, y, c, d) => `<g class="st-fw" style="animation-delay:${d}s;transform-origin:${x}px ${y}px">${[0, 45, 90, 135, 180, 225, 270, 315].map(r => `<path d="M${x} ${y}l${(Math.cos(r * Math.PI / 180) * 6).toFixed(1)} ${(Math.sin(r * Math.PI / 180) * 6).toFixed(1)}" stroke="${c}" stroke-width="1.1" stroke-linecap="round"/>`).join("")}</g>`;
-    svg = beams + fw(14, 4, "#ffd42a", 0) + fw(106, 2, "#ff7a8a", .7) + fw(60, -6, "#7cd1f5", 1.3) + `<ellipse cx="60" cy="74" rx="60" ry="9" fill="rgba(0,0,0,.35)"/>
-      <ellipse cx="60" cy="48" rx="58" ry="27" fill="${seat2}"/><ellipse cx="60" cy="46" rx="58" ry="27" fill="${seat}"/>
-      <ellipse cx="60" cy="47" rx="49" ry="21" fill="${seat2}" opacity=".85"/>
-      ${[0, 1, 2].map(k => `<ellipse cx="60" cy="47" rx="${46 - k * 4}" ry="${19.5 - k * 2}" fill="none" stroke="${k % 2 ? "#fff" : seat}" stroke-width=".6" opacity=".4"/>`).join("")}
-      ${crowd([[20, 40], [26, 33], [36, 29], [48, 27], [60, 26.5], [72, 27], [84, 29], [94, 33], [100, 40], [100, 55], [92, 61], [80, 65], [66, 66.5], [52, 66.5], [38, 65], [26, 61], [19, 54], [30, 31], [90, 31], [43, 28], [77, 28]], .3)}
-      <ellipse cx="60" cy="48" rx="34" ry="12.5" fill="#2fae5f"/><path d="M26 48h68" stroke="#36bd69" stroke-width="5" opacity=".5"/>
-      <ellipse cx="60" cy="48" rx="31" ry="10.5" fill="none" stroke="#fff" stroke-width=".8" opacity=".85"/><path d="M60 37.5v21" stroke="#fff" stroke-width=".8" opacity=".85"/><ellipse cx="60" cy="48" rx="5" ry="2.4" fill="none" stroke="#fff" stroke-width=".8"/>
-      <ellipse cx="60" cy="44" rx="60" ry="29" fill="none" stroke="rgba(230,240,255,.55)" stroke-width="4"/>
-      <ellipse class="st-led" cx="60" cy="44" rx="60" ry="29" fill="none" stroke="#ffd42a" stroke-width="1.3" stroke-dasharray="3 5"/>
-      <rect x="48" y="4" width="24" height="11" rx="1.5" fill="#0b1426" stroke="#e9edf5" stroke-width=".8"/><text class="st-tw" x="60" y="12" font-size="6.5" text-anchor="middle" fill="#ffd42a" font-family="Arial" font-weight="900">4×0</text>
-      <path d="M60 -8l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="#ffd42a" stroke="#b3800f" stroke-width=".6" class="st-star"/>`;
+/* ===== Brasileirão Imobiliário: estádios em 3D (SVG) =====
+   Um desenhista só para tudo: monta o estádio no espaço (x, y, altura) e projeta na tela.
+   stadium(nível, a, b, cls, forma) = N1 a N4 genéricos · realStadium(nome, a, b, cls) = N4 de verdade (STADIUMS em dados.js)
+   beach(a, b, cls) = clubes do Litoral. cls "mini" = versão leve do tabuleiro. Animações: .st-* no imob.css. */
+const EST = (() => {
+  const K = .6, Z = .86, CX = 60, CY = 43, memo = {};
+  const X = x => +(CX + x).toFixed(1), Y = (y, z) => +(CY + y * K - (z || 0) * Z).toFixed(1), pt = (x, y, z) => X(x) + " " + Y(y, z);
+  const poly = L => "M" + L.map(p => pt(p[0], p[1], p[2])).join("L") + "Z", line = L => "M" + L.map(p => pt(p[0], p[1], p[2])).join("L");
+  const path = (d, f, x) => d ? `<path d="${d}" fill="${f}"${x ? " " + x : ""}/>` : "", str = (d, c, w, x) => d ? `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"${x ? " " + x : ""}/>` : "";
+  const tom = (hex, f) => { const n = parseInt(hex.slice(1), 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(f > 1 ? v + (255 - v) * (f - 1) : v * f)); return "#" + c.map(v => Math.max(0, Math.min(255, v)).toString(16).padStart(2, "0")).join(""); };
+  const escura = c => parseInt(c.slice(1, 3), 16) * .3 + parseInt(c.slice(3, 5), 16) * .59 + parseInt(c.slice(5, 7), 16) * .11 < 62;
+  const sorte = s => { let v = 7; for (const c of s) v = (v * 31 + c.charCodeAt(0)) % 233280; return () => (v = (v * 9301 + 49297) % 233280) / 233280; };
+  const PW = 31, PH = 20; // meio campo: 62 x 40
+  /* contorno interno: pontos com a direção "para fora" e o lado (t, b, l, r ou canto) */
+  function contorno(oval, n) {
+    const L = [];
+    if (oval) { const A = 37, B = 26; for (let i = 0; i < n; i++) { const a = (i / n) * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a), nx = c / A, ny = s / B, m = Math.hypot(nx, ny), g = (i / n) * 360; L.push({ x: A * c, y: B * s, nx: nx / m, ny: ny / m, g, s: g > 315 || g < 45 ? "r" : g < 135 ? "b" : g < 225 ? "l" : "t" }); } return L; }
+    const w = PW + 2.5, h = PH + 2.5, m = Math.round(n / 5), q = Math.round(n / 9);
+    const lado = (x0, y0, x1, y1, nx, ny, s, k) => { for (let i = 0; i <= k; i++) L.push({ x: x0 + (x1 - x0) * i / k, y: y0 + (y1 - y0) * i / k, nx, ny, s }); };
+    const canto = (x, y, a) => { for (let i = 1; i < 4; i++) { const t = (a + i * 22.5) * Math.PI / 180; L.push({ x, y, nx: Math.cos(t), ny: Math.sin(t), s: "c" }); } };
+    lado(w, -h, w, h, 1, 0, "r", q); canto(w, h, 0); lado(w, h, -w, h, 0, 1, "b", m); canto(-w, h, 90); lado(-w, h, -w, -h, -1, 0, "l", q); canto(-w, -h, 180); lado(-w, -h, w, -h, 0, -1, "t", m); canto(w, -h, 270);
+    return L;
   }
-  return `<svg class="stad lv${lvl} ${cls || ""}" viewBox="0 -6 120 84" aria-hidden="true" preserveAspectRatio="xMidYMid meet">${svg}</svg>`;
-}
+  function gramado(terra, mini) {
+    const q = (x0, y0, x1, y1) => poly([[x0, y0], [x1, y0], [x1, y1], [x0, y1]]), w = PW, h = PH, f = [];
+    for (let i = 0; i < 8; i += 2) f.push(q(-w + i * w / 4, -h, -w + (i + 1) * w / 4, h));
+    const circ = []; for (let i = 0; i < 20; i++) circ.push([Math.cos(i / 10 * Math.PI) * 6.5, Math.sin(i / 10 * Math.PI) * 6.5]);
+    const area = s => line([[s * w, -9], [s * (w - 9), -9], [s * (w - 9), 9], [s * w, 9]]) + (mini ? "" : line([[s * w, -4.5], [s * (w - 3.6), -4.5], [s * (w - 3.6), 4.5], [s * w, 4.5]]));
+    const gol = s => str(line([[s * w, -3.6, 0], [s * w, -3.6, 4], [s * w, 3.6, 4], [s * w, 3.6, 0]]), "#fff", mini ? 1 : .8) + (mini ? "" : path(poly([[s * w, -3.6, 4], [s * w, 3.6, 4], [s * (w + 2.4), 3.6, 0], [s * (w + 2.4), -3.6, 0]]), "rgba(255,255,255,.35)"));
+    return path(q(-w - 2, -h - 2, w + 2, h + 2), terra ? "#c08a4e" : "#23824a") + path(q(-w, -h, w, h), terra ? "#5fae4f" : "#2d9f59") + path(f.join(""), terra ? "#74bd5c" : "#3bb469") + (terra ? path(poly([[-w, -6], [-w + 8, -5], [-w + 9, 4], [-w, 6]]) + poly([[w, -6], [w - 8, -4], [w - 9, 5], [w, 6]]) + poly([[-5, -3], [4, -5], [6, 3], [-3, 5]]), "#c89a5f") : "") +
+      str(q(-w + .6, -h + .6, w - .6, h - .6) + line([[0, -h], [0, h]]) + poly(circ) + area(-1) + area(1), "#fff", mini ? .9 : .65, 'opacity=".92"') + gol(-1) + gol(1);
+  }
+  const arvore = (x, y, k) => { k = k || 1; return `<ellipse cx="${X(x)}" cy="${Y(y)}" rx="${3.2 * k}" ry="${1.4 * k}" fill="rgba(0,0,0,.25)"/><path d="M${pt(x, y)}v${-4 * k}" stroke="#7a5532" stroke-width="${1.2 * k}"/><circle cx="${X(x)}" cy="${+(Y(y) - 6 * k).toFixed(1)}" r="${3.4 * k}" fill="#2c8a4b"/><circle cx="${+(X(x) - 1 * k).toFixed(1)}" cy="${+(Y(y) - 7 * k).toFixed(1)}" r="${2.1 * k}" fill="#49ab62"/>`; };
+  const torre = (x, y, h) => `<path d="M${pt(x - 1, y)}L${pt(x, y, h)}L${pt(x + 1, y)}M${pt(x, y)}V${Y(y, h)}" stroke="#aeb8c8" stroke-width=".8" fill="none"/><g transform="translate(${X(x)} ${Y(y, h)})"><circle class="st-flk" r="6" cy="-1.5" fill="#fff3b8" opacity=".5"/><rect x="-4" y="-4.4" width="8" height="5" rx=".8" fill="#39465d"/><path d="M-2.8 -3.1h5.6M-2.8 -1.2h5.6" stroke="#fffbe2" stroke-width="1.3" stroke-dasharray="1.4 .7"/></g>`;
+  const bandeira = (x, y, z, c, d) => `<path d="M${pt(x, y, z)}v-7" stroke="#eef2f8" stroke-width=".7"/><path class="st-wave" style="animation-delay:${d || 0}s" d="M${X(x)} ${+(Y(y, z) - 7).toFixed(1)}q3 -1.2 6 0v3.6q-3 1.2 -6 0z" fill="${c}"/>`;
+  const caixa = (x, y, w, d, h, c) => path(poly([[x, y + d], [x + w, y + d], [x + w, y + d, h], [x, y + d, h]]), tom(c, .78)) + path(poly([[x, y, h], [x + w, y, h], [x + w, y + d, h], [x, y + d, h]]), c);
 
-/* Litoral: estádio à beira-mar, com ondas, coqueiro e sol */
-function beach(a, b, n) {
-  const dark = c => /^#(0|1|2)/i.test(c) || c === "#151515";
-  const seat = dark(a) ? b : a, seat2 = dark(a) ? a : b;
-  const waves = [0, 1, 2].map(k => `<path class="st-sea" style="animation-delay:${k * .5}s" d="M-4 ${58 + k * 6}q6 -3 12 0t12 0 12 0 12 0 12 0" fill="none" stroke="rgba(255,255,255,${.7 - k * .2})" stroke-width="1.4"/>`).join("");
-  return `<svg class="stad beach" viewBox="0 -6 120 84" aria-hidden="true" preserveAspectRatio="xMidYMid meet">
-    <circle class="st-sun" cx="104" cy="6" r="7" fill="#ffd42a"/><circle cx="104" cy="6" r="11" fill="#ffd42a" opacity=".2" class="st-sun"/>
-    <path d="M-2 50h56l14 30H-2z" fill="#1f8fd6"/><path d="M-2 50h56l2 4H-2z" fill="#5cc3f5"/>${waves}
-    <path d="M54 50h68v30H68z" fill="#f2d38a"/><path d="M54 50h68v3H55z" fill="#ffe7ae"/>
-    <path d="M14 50 18 22" stroke="#8b6a46" stroke-width="2.4" stroke-linecap="round"/><g class="st-palm" style="transform-origin:18px 22px"><path d="M18 22q-10-4-16 2M18 22q-8-9-16-8M18 22q4-10 14-10M18 22q10-2 14 6M18 22q2 6-2 12" stroke="#2f9e57" stroke-width="3" fill="none" stroke-linecap="round"/></g>
-    <polygon points="62,46 116,46 113,22 65,22" fill="${seat}"/><polygon points="65,22 113,22 112,19 66,19" fill="#e9edf5"/>
-    ${[0, 1, 2, 3].map(k => `<path d="M${63 + k * .7} ${43 - k * 5}H${115 - k * .7}" stroke="${k % 2 ? "#fff" : seat2}" stroke-width=".7" opacity=".45"/>`).join("")}
-    ${[[70, 40], [80, 35], [90, 40], [100, 30], [108, 38], [76, 27], [96, 26]].map(([x, y], k) => `<circle class="st-tw" style="animation-delay:${k * .23}s" cx="${x}" cy="${y}" r="1" fill="${["#fff", "#ffd42a", seat2][k % 3]}"/>`).join("")}
-    <polygon points="62,46 118,46 120,58 60,58" fill="#2fae5f"/><path d="M62 46h56l2 12H60z" fill="none" stroke="#fff" stroke-width=".8" opacity=".85"/><path d="M90 46v12" stroke="#fff" stroke-width=".8" opacity=".85"/>
-    <path d="M64 60v-10" stroke="#7d8aa3" stroke-width="1.2"/><circle class="st-flk" cx="64" cy="49" r="3.5" fill="#fff6c8" opacity=".5"/></svg>`;
-}
-
-/* Nível máximo: simulação do estádio de verdade do clube (STADIUMS em dados.js).
-   Vista de cima, com o "pé" da fachada aparecendo na frente para dar volume. */
-function realStadium(name, a, b, cls) {
-  const sp = (typeof STADIUMS !== "undefined" && STADIUMS[name]) || { type: "box", ext: "#dfe3ea", sides: { b: { d: 3, roof: 1 }, t: { d: 3, roof: 1 }, l: { d: 2 }, r: { d: 2 } }, corners: 1 };
-  const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.max(0, Math.min(255, Math.round(v * f)))); return "#" + c.map(v => v.toString(16).padStart(2, "0")).join(""); };
-  let seed = name.length * 97; const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
-  const seats = sp.seats || [a, b], ext = sp.ext, extD = shade(ext, .7), extL = shade(ext, 1.12);
-  const k = sp.small ? .86 : 1;
-  const P = (x, y) => `${x.toFixed(1)} ${y.toFixed(1)}`;
-  const fanDot = (x, y, i) => `<circle class="st-tw" style="animation-delay:${(i * .37) % 1.7}s" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r=".75" fill="${["#ffffff", "#ffd42a", "#ff7a8a", "#7cd1f5"][i % 4]}"/>`;
-  const pole = (x, y) => `<path d="M${x} ${y + 24}V${y}" stroke="#8592a8" stroke-width="1.5"/><circle class="st-flk" cx="${x}" cy="${y - 1.5}" r="6.5" fill="#fff6c8" opacity=".45"/><rect x="${x - 4}" y="${y - 3.6}" width="8" height="4" rx="1" fill="#3a4766"/><rect x="${x - 3.4}" y="${y - 3}" width="6.8" height="2.8" rx=".7" fill="#fffbe6"/>`;
-  const fw = (x, y, c, d) => `<g class="st-fw" style="animation-delay:${d}s;transform-origin:${x}px ${y}px">${[0, 45, 90, 135, 180, 225, 270, 315].map(r => `<path d="M${x} ${y}l${(Math.cos(r * Math.PI / 180) * 5.5).toFixed(1)} ${(Math.sin(r * Math.PI / 180) * 5.5).toFixed(1)}" stroke="${c}" stroke-width="1" stroke-linecap="round"/>`).join("")}</g>`;
-  const cross = (cx, cy, r) => { const t = r * .62, arm = ([ax, ay, px, py]) => `M${cx} ${cy}L${cx + ax * r + px * t} ${cy + ay * r + py * t}Q${cx + ax * r * .8} ${cy + ay * r * .8} ${cx + ax * r - px * t} ${cy + ay * r - py * t}Z`;
-    return `<path d="${[[0, -1, 1, 0], [0, 1, 1, 0], [-1, 0, 0, 1], [1, 0, 0, 1]].map(arm).join("")}" fill="#d6001c" stroke="#fff" stroke-width="${r * .1}" stroke-linejoin="round"/><path d="M${cx} ${cy - r * .6}V${cy + r * .6}M${cx - r * .6} ${cy}H${cx + r * .6}" stroke="#fff" stroke-width="${r * .16}"/>`; };
-  const pitch = (x, y, w, h) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#2fae5f"/>${[0, 1, 2, 3, 4, 5].filter(i => i % 2).map(i => `<rect x="${x + i * w / 6}" y="${y}" width="${w / 6}" height="${h}" fill="#37bb69"/>`).join("")}
-    <rect x="${x + 1.5}" y="${y + 1.5}" width="${w - 3}" height="${h - 3}" fill="none" stroke="#fff" stroke-width=".6" opacity=".9"/><path d="M${x + w / 2} ${y + 1.5}v${h - 3}" stroke="#fff" stroke-width=".6" opacity=".9"/><circle cx="${x + w / 2}" cy="${y + h / 2}" r="${h * .17}" fill="none" stroke="#fff" stroke-width=".6" opacity=".9"/>
-    <path d="M${x + 1.5} ${y + h * .28}h${w * .12}v${h * .44}h-${w * .12}M${x + w - 1.5} ${y + h * .28}h-${w * .12}v${h * .44}h${w * .12}" fill="none" stroke="#fff" stroke-width=".6" opacity=".9"/>`;
-  let g = "";
-  if (sp.type === "bowl") {
-    const cx = 60, cy = 44, R0 = [38, 16.5], R1 = [56, 27], mid = [47, 21.8];
-    const open = sp.open || 0, a0 = open / 2, a1 = 360 - open / 2; // abertura voltada para a direita
-    const arc = (rx, ry, from, to, n) => { const pts = []; for (let i = 0; i <= n; i++) { const t = (from + (to - from) * i / n) * Math.PI / 180; pts.push([cx + rx * Math.cos(t), cy + ry * Math.sin(t)]); } return pts; };
-    const ring = (r0, r1, from, to) => { const o = arc(r1[0], r1[1], from, to, 48), i = arc(r0[0], r0[1], to, from, 48); return "M" + o.concat(i).map(p => P(p[0], p[1])).join("L") + "Z"; };
-    if (sp.lake) g += `<path d="M121 8Q104 44 121 80Z" fill="#2f8fd6"/>${[0, 1, 2].map(i => `<path class="st-sea" style="animation-delay:${i * .4}s" d="M${113 + i * 2} ${30 + i * 8}q2 -1 4 0" stroke="#bfe6ff" stroke-width=".8" fill="none"/>`).join("")}`;
-    g += `<ellipse cx="${cx}" cy="${cy + 30}" rx="58" ry="6" fill="rgba(0,0,0,.35)"/>`;
-    // muro externo com o "pé" da fachada
-    g += `<path d="${ring([R1[0] - 1, R1[1] - 1], [R1[0] + 2.5, R1[1] + 3.2], a0, a1).replace(/M/, "M")}" fill="${extD}" transform="translate(0 2.6)"/><path d="${ring([R1[0] - 1, R1[1] - 1], [R1[0] + 2.5, R1[1] + 3.2], a0, a1)}" fill="${ext}"/>`;
-    if (sp.glass) g += arc(R1[0] + 1.6, R1[1] + 2.3, 15, 165, 18).map(([x, y]) => `<path d="M${P(x, y)}l1.4 3.2" stroke="rgba(255,255,255,.7)" stroke-width=".9"/>`).join("");
-    if (sp.pillars === "y") g += arc(R1[0] + 1.6, R1[1] + 2.3, 8, 172, 22).map(([x, y]) => `<path d="M${P(x, y + 4)}v-2.6l-1.3 -1.6M${P(x, y + 1.4)}l1.3 -1.6" stroke="${extD}" stroke-width=".9" fill="none"/>`).join("");
-    if (sp.pillars === "plain") g += arc(R1[0] + 1.6, R1[1] + 2.3, 10, 170, 24).map(([x, y]) => `<path d="M${P(x, y)}v3.6" stroke="${extD}" stroke-width="1.1"/>`).join("");
-    if (sp.ramps) g += `<ellipse cx="${cx - 60}" cy="${cy + 2}" rx="4.5" ry="7" fill="${extL}" stroke="${extD}" stroke-width=".8"/><ellipse cx="${cx + 60}" cy="${cy + 2}" rx="4.5" ry="7" fill="${extL}" stroke="${extD}" stroke-width=".8"/>`;
-    // arquibancadas
-    const tiers = sp.tiers === 2 ? [[R0, [mid[0] - .8, mid[1] - .4]], [[mid[0] + .6, mid[1] + .3], R1]] : [[R0, R1]];
-    tiers.forEach(([r0, r1], ti) => {
-      g += `<path d="${ring(r0, r1, a0, a1)}" fill="${seats[ti % seats.length]}"/>`;
-      if (sp.sectors) { const n = 8; for (let s2 = 0; s2 < n; s2++) { const f = a0 + (a1 - a0) * s2 / n, t2 = a0 + (a1 - a0) * (s2 + .97) / n; g += `<path d="${ring(r0, [r0[0] + (r1[0] - r0[0]) * .22, r0[1] + (r1[1] - r0[1]) * .22], f, t2)}" fill="${seats[1 + (s2 % (seats.length - 1))]}" opacity=".9"/>`; } }
-      for (let r = 1; r < 4; r++) { const rr = [r0[0] + (r1[0] - r0[0]) * r / 4, r0[1] + (r1[1] - r0[1]) * r / 4]; const pts = arc(rr[0], rr[1], a0, a1, 40); g += `<path d="M${pts.map(p => P(p[0], p[1])).join("L")}" fill="none" stroke="rgba(0,0,0,.18)" stroke-width=".4"/>`; }
-    });
-    if (sp.mosaic) for (let i = 0; i < (sp.mosaicN || 260); i++) { const t = a0 + (a1 - a0) * rnd(), u = rnd(), rx = R0[0] + (R1[0] - R0[0]) * u, ry = R0[1] + (R1[1] - R0[1]) * u, ang = t * Math.PI / 180; g += `<rect x="${(cx + rx * Math.cos(ang) - .6).toFixed(1)}" y="${(cy + ry * Math.sin(ang) - .5).toFixed(1)}" width="1.3" height="1" fill="${seats[1 + Math.floor(rnd() * (seats.length - 1))] || seats[0]}"/>`; }
-    for (let i = 0; i < 26; i++) { const t = (a0 + (a1 - a0) * rnd()) * Math.PI / 180, u = .2 + .7 * rnd(); g += fanDot(cx + (R0[0] + (R1[0] - R0[0]) * u) * Math.cos(t), cy + (R0[1] + (R1[1] - R0[1]) * u) * Math.sin(t), i); }
-    if (open && sp.gapBuilding) g += `<rect x="103" y="34" width="13" height="20" rx="1.5" fill="${extL}" stroke="${extD}" stroke-width=".7"/>${[0, 1, 2, 3].map(i => `<rect x="105" y="${36.5 + i * 4.3}" width="9" height="2" fill="#7fa6c8"/>`).join("")}`;
-    if (open && !sp.gapBuilding) g += `<path d="${ring([R0[0], R0[1]], [R1[0] + 2, R1[1] + 2], -a0, a0)}" fill="#c9cfd6"/><path d="${ring([R0[0], R0[1]], [R0[0] + 5, R0[1] + 2.5], -a0 + 4, a0 - 4)}" fill="#3a3f48"/>${[-14, 0, 14].map(d => { const t = d * Math.PI / 180; return `<circle cx="${(cx + (R1[0] - 4) * Math.cos(t)).toFixed(1)}" cy="${(cy + (R1[1] - 2) * Math.sin(t)).toFixed(1)}" r="2" fill="#3aa75c"/>`; }).join("")}`;
-    // gramado (bowl interno)
-    g += `<ellipse cx="${cx}" cy="${cy}" rx="${R0[0]}" ry="${R0[1]}" fill="#2a9a55"/>` + pitch(cx - 31, cy - 11, 62, 22);
-    // cobertura
-    if (sp.roof === "membrane" || sp.roof === "opaque") {
-      const rr0 = [R1[0] - 8.5, R1[1] - 4.2], col = sp.roof === "opaque" ? "rgba(214,219,227,.96)" : "rgba(250,252,255,.92)";
-      g += `<path d="${ring(rr0, [R1[0] + 1.5, R1[1] + 2], open ? a0 + 4 : 0, open ? a1 - 4 : 360)}" fill="${col}"/>`;
-      g += `<path d="${ring([rr0[0] - 2.5, rr0[1] - 1.2], rr0, open ? a0 + 4 : 0, open ? a1 - 4 : 360)}" fill="${sp.roof === "opaque" ? "rgba(160,215,245,.75)" : "rgba(255,255,255,.45)"}"/>`;
-      if (sp.roof === "membrane") g += arc(R1[0] - 2, R1[1] - 1, open ? a0 + 6 : 0, open ? a1 - 6 : 360, 32).map(([x, y]) => `<path d="M${P(x, y)}L${P(cx + (x - cx) * .86, cy + (y - cy) * .86)}" stroke="rgba(160,170,190,.5)" stroke-width=".4"/>`).join("");
+  function monta(o) {
+    const rnd = sorte(o.id || "x"), mini = o.mini, N = contorno(o.oval, mini ? 40 : 60), n = N.length, fatia = [];
+    const lado = s => o.lados[s] || null, dd = (p, k) => { if (p.s !== "c") { const L = lado(p.s); return L ? L[k] : 0; } const a = lado(p.nx > 0 ? "r" : "l"), b = lado(p.ny > 0 ? "b" : "t"); return o.cantos && a && b ? (a[k] + b[k]) / 2 : 0; };
+    for (let i = 0; i < n; i++) { // cada fatia vai de um ponto ao próximo
+      const p = N[i], q = N[(i + 1) % n], cant = p.s === "c" || q.s === "c" || p.s !== q.s, ang = p.g != null ? p.g : null;
+      if (o.abre && ang != null && (ang < o.abre / 2 || ang + 360 / n > 360 - o.abre / 2)) continue;
+      const s = cant && !o.oval ? "c" : p.s; if (!o.oval && cant && !o.cantos) continue;
+      const d0 = dd(p, 0) || (cant ? dd(q, 0) : 0), d1 = dd(q, 0) || d0, h0 = dd(p, 1) || dd(q, 1), h1 = dd(q, 1) || h0; if (!d0 || !h0) continue;
+      const cob = s === "c" ? o.cobCanto : lado(s) && lado(s)[2];
+      fatia.push({ i, p, q, s, d0, d1, h0, h1, cob, ym: (p.y + p.ny * d0 + q.y + q.ny * d1) / 2 });
     }
-    if (sp.roof === "partial") { const rr0 = [R1[0] - 8, R1[1] - 4]; g += `<path d="${ring(rr0, [R1[0] + 1.5, R1[1] + 2], 205, 335)}" fill="rgba(245,248,252,.94)"/><path d="${ring(rr0, [R1[0] + 1.5, R1[1] + 2], 25, 155)}" fill="rgba(245,248,252,.94)"/>`; }
-    if (sp.roof === "petal") g += arc(R1[0] - .5, R1[1] - .2, 0, 360, 34).slice(0, 34).map(([x, y], i) => { const ang = Math.atan2(y - cy, x - cx) * 180 / Math.PI; return `<ellipse cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" rx="6.4" ry="2.7" transform="rotate(${(ang + 90).toFixed(0)} ${x.toFixed(1)} ${y.toFixed(1)})" fill="#ffffff" stroke="#c4cad4" stroke-width=".45"/>`; }).join("");
-    if (sp.roof === "none") g += `<path d="${ring([R1[0] - .6, R1[1] - .4], [R1[0] + .8, R1[1] + .8], a0, a1)}" fill="${extL}"/>`;
-    if (sp.towers) g += pole(4, 4) + pole(116, 4) + pole(4, 50) + pole(116, 50);
-  } else {
-    // box: cada lado com a sua arquibancada
-    const X0 = 27, X1 = 93, Y0 = 32, Y1 = 56, U = 4.6, S = sp.sides || {}, side = k2 => S[k2] || { d: 0 };
-    const dT = side("t").d * U, dB = side("b").d * U, dL = side("l").d * U, dR = side("r").d * U;
-    const ox0 = X0 - dL, ox1 = X1 + dR, oy0 = Y0 - dT, oy1 = Y1 + dB;
-    g += `<rect x="${ox0 - 1}" y="${oy1 - 2}" width="${ox1 - ox0 + 2}" height="8" rx="2" fill="rgba(0,0,0,.35)" transform="translate(0 3)"/>`;
-    const band = (key, x, y, w, h, horiz) => {
-      const sd = side(key); if (!sd.d) return "";
-      const col = (sd.c || seats), base = col[0];
-      let o = "";
-      if (sd.curve) { // arquibancada em curva atrás do gol (lado esquerdo)
-        o += `<path d="M${X0} ${oy0 + 1}Q${X0 - dL * 1.9} ${(Y0 + Y1) / 2} ${X0} ${oy1 - 1}L${X0} ${Y1}Q${X0 - dL * .55} ${(Y0 + Y1) / 2} ${X0} ${Y0}Z" fill="${extD}" transform="translate(0 2)"/>`;
-        o += `<path d="M${X0} ${oy0 + 1}Q${X0 - dL * 1.9} ${(Y0 + Y1) / 2} ${X0} ${oy1 - 1}L${X0} ${Y1}Q${X0 - dL * .55} ${(Y0 + Y1) / 2} ${X0} ${Y0}Z" fill="${base}"/>`;
-        for (let r = 1; r < 4; r++) o += `<path d="M${X0} ${Y0 - (dT * r / 4)}Q${X0 - dL * (.55 + 1.35 * r / 4)} ${(Y0 + Y1) / 2} ${X0} ${Y1 + dB * r / 4}" fill="none" stroke="rgba(0,0,0,.2)" stroke-width=".45"/>`;
-        return o;
-      }
-      o += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${base}"/>`;
-      const rows = Math.max(2, sd.d + 1);
-      for (let r = 1; r < rows; r++) o += horiz ? `<path d="M${x} ${y + h * r / rows}h${w}" stroke="rgba(0,0,0,.2)" stroke-width=".45"/>` : `<path d="M${x + w * r / rows} ${y}v${h}" stroke="rgba(0,0,0,.2)" stroke-width=".45"/>`;
-      if (sp.mosaic && col.length > 1) for (let i = 0; i < w * h / 7; i++) o += `<rect x="${(x + rnd() * (w - 1.2)).toFixed(1)}" y="${(y + rnd() * (h - 1)).toFixed(1)}" width="1.2" height=".9" fill="${col[1 + Math.floor(rnd() * (col.length - 1))]}"/>`;
-      for (let i = 0; i < Math.max(3, w * h / 60); i++) o += fanDot(x + 1 + rnd() * (w - 2), y + 1 + rnd() * (h - 2), i);
-      return o;
+    const em = (p, d, z) => [p.x + p.nx * d, p.y + p.ny * d, z], corta = z => fatia.length && z;
+    let g = "", tras = [], frente = [];
+    fatia.forEach(f => (f.p.ny + f.q.ny > .25 ? frente : tras).push(f));
+    const anda = o.aneis === 2 ? [[0, .46, 0, .36], [.52, 1, .5, 1]] : [[0, 1, 0, 1]], filas = mini ? 2 : o.aneis === 2 ? 3 : 5;
+    const arq = L => { // cadeiras: junta por cor para o desenho ficar leve
+      const cor = {}, risco = [], muro = [], corr = [];
+      L.forEach(f => { const quad = (a, b, za, zb) => poly([em(f.p, f.d0 * a, .8 + f.h0 * za), em(f.q, f.d1 * a, .8 + f.h1 * za), em(f.q, f.d1 * b, .8 + f.h1 * zb), em(f.p, f.d0 * b, .8 + f.h0 * zb)]);
+        anda.forEach(([a, b, za, zb], t) => { for (let r = 0; r < filas; r++) { const u = r / filas, v = (r + 1) / filas, c = o.cadeira(f, t, r, filas, rnd); (cor[c] = cor[c] || []).push(quad(a + (b - a) * u, a + (b - a) * v, za + (zb - za) * u, za + (zb - za) * v)); if (!mini && r) risco.push(line([em(f.p, f.d0 * (a + (b - a) * u), .8 + f.h0 * (za + (zb - za) * u)), em(f.q, f.d1 * (a + (b - a) * u), .8 + f.h1 * (za + (zb - za) * u))])); }
+          if (f.i % (mini ? 5 : 4) === 0) corr.push(line([em(f.p, f.d0 * a, .8 + f.h0 * za), em(f.p, f.d0 * b, .8 + f.h0 * zb)])); });
+        if (o.aneis === 2) muro.push(quad(.46, .52, .36, .5));
+      });
+      return path(muro.join(""), "#e9edf3") + Object.keys(cor).map(c => path(cor[c].join(""), c, `stroke="${c}" stroke-width=".25"`)).join("") + str(risco.join(""), "rgba(0,0,0,.2)", .3) + str(corr.join(""), "rgba(255,255,255,.5)", mini ? .5 : .4);
     };
-    const cx0 = sp.corners ? ox0 : X0, cx1 = sp.corners ? ox1 : X1;
-    // muro externo / fachada (aparece na frente)
-    const outline = (sp.corners ? `M${ox0} ${oy0}H${ox1}V${oy1}H${ox0}Z` : `M${X0} ${oy0}H${X1}V${Y0}H${ox1}V${Y1}H${X1}V${oy1}H${X0}V${Y1}H${ox0}V${Y0}H${X0}Z`);
-    g += `<path d="${outline}" fill="${extD}" transform="translate(0 2.8)"/><path d="${outline}" fill="${ext}"/>`;
-    g += band("t", cx0, oy0 + .8, cx1 - cx0, dT - .8, true) + band("b", cx0, Y1, cx1 - cx0, dB - .8, true) + band("l", ox0 + .8, Y0, dL - .8, Y1 - Y0, false) + band("r", X1, Y0, dR - .8, Y1 - Y0, false);
-    if (sp.corners) ["tl", "tr", "bl", "br"].forEach(c2 => { const x = c2[1] === "l" ? ox0 + .8 : X1, y = c2[0] === "t" ? oy0 + .8 : Y1, w = c2[1] === "l" ? dL - .8 : dR - .8, h = c2[0] === "t" ? dT - .8 : dB - .8; if (w > 0 && h > 0) g += `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${shade(seats[0], .85)}"/>`; });
-    g += `<rect x="${X0}" y="${Y0}" width="${X1 - X0}" height="${Y1 - Y0}" fill="#2a9a55"/>` + pitch(X0 + 1.5, Y0 + 1.5, X1 - X0 - 3, Y1 - Y0 - 3);
-    // cobertura por lado
-    const roofCol = sp.retract ? "rgba(150,160,176,.88)" : "rgba(250,252,255,.88)", RF = .4;
-    const roofs = { t: [cx0, oy0, cx1 - cx0, dT * RF], b: [cx0, oy1 - dB * RF, cx1 - cx0, dB * RF], l: [ox0, Y0, dL * RF, Y1 - Y0], r: [ox1 - dR * RF, Y0, dR * RF, Y1 - Y0] };
-    Object.keys(roofs).forEach(k2 => { const sd = side(k2); if (!sd.roof || !sd.d) return; const [x, y, w, h] = roofs[k2]; g += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${roofCol}"/>`; g += k2 === "t" ? `<path d="M${x} ${y + h}h${w}" stroke="rgba(170,180,196,.9)" stroke-width=".6"/>` : k2 === "b" ? `<path d="M${x} ${y}h${w}" stroke="rgba(170,180,196,.9)" stroke-width=".6"/>` : ""; });
-    if (sp.corners && Object.keys(S).every(k2 => side(k2).roof)) g += `<rect class="st-led" x="${ox0 + .6}" y="${oy0 + .6}" width="${ox1 - ox0 - 1.2}" height="${oy1 - oy0 - 1.2}" fill="none" stroke="#ffd42a" stroke-width=".7" stroke-dasharray="2.5 3.5"/>`;
-    if (sp.retract) g += `<rect x="${X0 - 1}" y="${Y0 - 1}" width="${(X1 - X0) * .5 + 1}" height="${Y1 - Y0 + 2}" fill="rgba(180,205,225,.55)" stroke="#e8eef7" stroke-width=".6"/>${[0, 1, 2, 3].map(i => `<path d="M${X0 + i * 8.5} ${Y0 - 1}v${Y1 - Y0 + 2}" stroke="#e8eef7" stroke-width=".5"/>`).join("")}`;
-    if (sp.arches) g += `<path d="M${ox0 - 2} ${oy0 + 4}Q60 ${oy0 - 20} ${ox1 + 2} ${oy0 + 4}" fill="none" stroke="#f4f6f9" stroke-width="2.6"/><path d="M${ox0 - 2} ${oy1 - 2}Q60 ${oy1 + 18} ${ox1 + 2} ${oy1 - 2}" fill="none" stroke="#f4f6f9" stroke-width="2.6"/>${[-30, -15, 0, 15, 30].map(dx => `<path d="M${60 + dx} ${oy0 - 8 + Math.abs(dx) * .27}V${oy0 + 1}M${60 + dx} ${oy1 + 7 - Math.abs(dx) * .24}V${oy1 - 1}" stroke="#cdd3de" stroke-width=".6"/>`).join("")}`;
-    if (sp.placar) g += `<rect x="${X1 + 2}" y="${(Y0 + Y1) / 2 - 5}" width="9" height="10" rx="1" fill="#0b1426" stroke="#e9edf5" stroke-width=".5"/><text class="st-tw" x="${X1 + 6.5}" y="${(Y0 + Y1) / 2 + 1.5}" font-size="3.6" text-anchor="middle" fill="#ffd42a" font-family="Arial" font-weight="900">1×0</text>`;
-    if (sp.cross) g += cross(X1 + 6.5, (Y0 + Y1) / 2 - 10, 3.6);
-    const facade = f => { if (!f) return ""; const y = f.side === "t" ? oy0 - 4.5 : oy1 + .4, x0 = cx0, w = cx1 - cx0; let o = "";
-      if (f.kind === "colonial") { const bx = 36, bw = 48; o += `<rect x="${bx}" y="${oy1 - 2}" width="${bw}" height="9" fill="#f6f1e4" stroke="#c9bfa6" stroke-width=".5"/><path d="M${bx - 2} ${oy1 - 2}h${bw + 4}l-3 -3H${bx + 1}z" fill="#b5502f"/>${[0, 1, 2, 3, 4, 5, 6].map(i => `<path d="M${bx + 4 + i * 6.6} ${oy1 + 6}v-4a2 2 0 0 1 4 0v4z" fill="#3a4766"/>`).join("")}<circle cx="60" cy="${oy1 - 6.5}" r="3.6" fill="#f6f1e4" stroke="#c9bfa6" stroke-width=".4"/>` + cross(60, oy1 - 6.5, 3); }
-      if (f.kind === "glass") o += `<rect x="${x0}" y="${y}" width="${w}" height="4" fill="#8cc4e6"/>${Array.from({ length: 10 }, (_, i) => `<path d="M${x0 + 3 + i * w / 10} ${y + 4}l3 -4" stroke="rgba(255,255,255,.7)" stroke-width="1"/>`).join("")}`;
-      if (f.kind === "led") o += `<rect x="${x0}" y="${y}" width="${w}" height="3.6" fill="${shade(ext, .55)}"/><rect class="st-led" x="${x0 + 1}" y="${y + 1.3}" width="${w - 2}" height="1" fill="none" stroke="${/^#(0|1|2)/i.test(a) ? b : a}" stroke-width="1.2" stroke-dasharray="4 2.5"/>`;
-      if (f.kind === "screen") o += `<rect x="${x0 + 2}" y="${y}" width="${w - 4}" height="5" rx=".8" fill="#0b1426" stroke="#e9edf5" stroke-width=".4"/><text class="st-tw" x="60" y="${y + 3.9}" font-size="3.8" text-anchor="middle" fill="#ffd42a" font-family="Arial" font-weight="900">GOOOOOL ⚽</text>`;
-      if (f.kind === "stripes") o += Array.from({ length: 22 }, (_, i) => `<rect x="${x0 + i * w / 22}" y="${y}" width="${w / 44}" height="4" fill="${i % 2 ? "#151515" : "#ffffff"}"/>`).join("") + `<rect x="${x0}" y="${y}" width="${w}" height="4" fill="none" stroke="#151515" stroke-width=".4"/>`;
-      return o; };
-    g += facade(sp.facade) + facade(sp.facade2);
-    if (sp.towers) g += pole(ox0 - 2, oy0 - 2) + pole(ox1 + 2, oy0 - 2) + pole(ox0 - 2, Y1 - 4) + pole(ox1 + 2, Y1 - 4);
+    const pontas = L => { let d = ""; const tem = new Set(fatia.map(f => f.i)); L.forEach(f => { if (!tem.has((f.i - 1 + n) % n)) d += poly([em(f.p, 0, 0), em(f.p, f.d0, f.h0 + .8), em(f.p, f.d0, 0)]); if (!tem.has((f.i + 1) % n)) d += poly([em(f.q, 0, 0), em(f.q, f.d1, f.h1 + .8), em(f.q, f.d1, 0)]); }); return path(d, tom(o.fora, .62)); };
+    const parede = L => { // fachada: só aparece a parte de trás das arquibancadas da frente
+      const F = o.fachada || "", al = (f, z0, z1) => poly([em(f.p, f.d0 + .4, z0 * (f.h0 + .8)), em(f.q, f.d1 + .4, z0 * (f.h1 + .8)), em(f.q, f.d1 + .4, z1 * (f.h1 + .8)), em(f.p, f.d0 + .4, z1 * (f.h0 + .8))]);
+      let d = path(L.map(f => al(f, 0, 1)).join(""), o.fora, `stroke="${o.fora}" stroke-width=".3"`) + path(L.map(f => al(f, 0, .2)).join(""), tom(o.fora, .6));
+      const B = L.filter(f => f.s === "b" || o.oval), v = (f, a, b) => line([em(f.p, f.d0 + .5, a * f.h0), em(f.p, f.d0 + .5, b * f.h0)]);
+      if (F === "pilar") d += str(L.map(f => v(f, 0, 1)).join(""), tom(o.fora, escura(o.fora) ? 1.3 : .68), mini ? .7 : .9);
+      if (F === "y") d += str(L.filter(f => f.i % 2 === 0).map(f => { const a = em(f.p, f.d0 + .8, f.h0 * .95), m = em(f.p, f.d0 + 1.2, f.h0 * .45), z = em(f.p, f.d0 + 1, 0); return line([[a[0] - 1.6, a[1], a[2]], m, [a[0] + 1.6, a[1], a[2]]]) + line([m, z]); }).join(""), tom(o.fora, .6), .9);
+      if (F === "vidro") d += path(B.map(f => al(f, .28, .92)).join(""), "#8fd0ef") + str(B.map(f => v(f, .28, .92)).join(""), "#e8f7ff", .4);
+      if (F === "led") d += path(B.map(f => al(f, .3, .9)).join(""), tom(o.fora, .8)) + str(B.filter(f => f.i % 2).map(f => v(f, .32, .88)).join(""), o.luz || "#7fe3a4", 1.1, 'class="st-tw"');
+      if (F === "listra") d += path(B.filter(f => f.i % 2).map(f => al(f, .1, 1)).join(""), "#17181c");
+      if (F === "colonial") d += path(B.filter(f => f.i % 2).map(f => al(f, .15, .62)).join(""), "#7b5a3c") + str(B.map(f => line([em(f.p, f.d0 + .5, f.h0 * .8), em(f.q, f.d1 + .5, f.h1 * .8)])).join(""), "#b0372c", 1.2);
+      if (F === "telao") d += path(B.map(f => al(f, .24, .94)).join(""), "#f6f8fb") + path(poly([[-15, 0, 0], [15, 0, 0], [15, 0, 6.4], [-15, 0, 6.4]].map(p => { const f = B[0]; return [p[0], f ? f.p.y + f.d0 + .7 : 30, p[2] + 1.6]; })), "#121722") + `<text class="st-tw" x="60" y="${Y(PH + 2.5 + (lado("b") || [12])[0], 3.2)}" font-size="4.4" font-weight="900" font-family="Arial" text-anchor="middle" fill="#ffd42a">GOOOL</text>`;
+      if (F === "vigia") d += path(B.map(f => al(f, .72, .9)).join(""), "#1a1a1a") + B.filter(f => f.i % 2).map(f => { const e = em(f.p, f.d0 + .5, f.h0 * .45); return `<circle cx="${X(e[0])}" cy="${Y(e[1], e[2])}" r="1.1" fill="#1a1a1a"/>`; }).join("") + caixa(16, (B[0] ? B[0].p.y + B[0].d0 : 30) + .5, 5, 2, 15, "#f5f5f3");
+      if (F === "boca") d += path(B.map(f => al(f, .36, .72)).join(""), "#f7c600") + str(B.map(f => v(f, .1, .3)).join(""), "#9fc3ff", .7);
+      if (F === "tijolo") d += str(L.map(f => line([em(f.p, f.d0 + .4, f.h0 * .5), em(f.q, f.d1 + .4, f.h1 * .5)])).join(""), tom(o.fora, .75), .5);
+      return d;
+    };
+    const cobre = L => { if (!L.length) return ""; const T = o.teto || "lona", H = 3, dentro = o.cobTam || .5, q = (f, a, b, x) => poly([em(f.p, f.d0 * a, f.h0 + H + (x || 0)), em(f.q, f.d1 * a, f.h1 + H + (x || 0)), em(f.q, f.d1 * b + 1.4, f.h1 + H - .8), em(f.p, f.d0 * b + 1.4, f.h0 + H - .8)]);
+      if (T === "petala") return L.map((f, k) => f.i % 2 ? "" : (() => { const e = fatia.find(x => x.i === f.i + 1) || f, a = em(f.p, f.d0 * .42, f.h0 + 4), b = em(e.q, e.d1 * .42, e.h1 + 4), c = em(e.q, e.d1 + 2.6, e.h1 + .6), d = em(f.p, f.d0 + 2.6, f.h0 + .6); return `<path d="M${pt(...a)}Q${pt((a[0] + b[0]) / 2 * .97, (a[1] + b[1]) / 2 * .97, a[2] + 1)} ${pt(...b)}L${pt(...c)}Q${pt((c[0] + d[0]) / 2 * 1.05, (c[1] + d[1]) / 2 * 1.06, 0 + c[2])} ${pt(...d)}Z" fill="${f.i % 4 ? "#eef1f5" : "#fff"}" stroke="#b9c1cd" stroke-width=".4"/>`; })()).join("");
+      const c = T === "opaca" ? "#cfd6df" : T === "escura" ? "#39414d" : o.corTeto || "#f7f9fc";
+      return path(L.map(f => q(f, dentro, 1)).join(""), c, `stroke="${c}" stroke-width=".3"`) + path(L.map(f => q(f, dentro, dentro + .13)).join(""), T === "opaca" ? "#a9d8ee" : T === "escura" ? "#79a7c9" : tom(c, .86)) + str(L.map(f => line([em(f.p, f.d0 * dentro, f.h0 + H), em(f.p, f.d0 + 1.4, f.h0 + H - .8)])).join(""), tom(c, .8), mini ? .35 : .4) + str(L.map(f => line([em(f.p, f.d0 * dentro, f.h0 + H), em(f.q, f.d1 * dentro, f.h1 + H)])).join(""), T === "escura" ? "#9fd3ff" : "#fff", .7);
+    };
+    const povo = L => mini || !L.length ? "" : Array.from({ length: Math.min(26, L.length) }, (_, k) => { const f = L[Math.floor(rnd() * L.length)], u = .1 + rnd() * .4, e = em(f.p, f.d0 * u, .8 + f.h0 * u); return `<circle class="st-tw" style="animation-delay:${(k * .37 % 1.7).toFixed(2)}s" cx="${X(e[0])}" cy="${Y(e[1], e[2] + .6)}" r=".7" fill="${["#fff", "#ffd42a", "#ff8c9a", "#8fd8ff"][k % 4]}"/>`; }).join("");
+    // chão e sombra
+    const mx = Math.max(PW + 3, ...fatia.map(f => Math.abs(f.p.x + f.p.nx * f.d0))), my = Math.max(PH + 3, ...fatia.map(f => Math.abs(f.p.y + f.p.ny * f.d0)));
+    g += `<ellipse cx="60" cy="${Y(my * .28)}" rx="${(mx + 7).toFixed(1)}" ry="${(my * K * .92 + 5).toFixed(1)}" fill="rgba(0,0,0,.26)"/>`;
+    if (o.lago) g += `<path d="M${pt(50, -34)}Q${pt(80, 0)} ${pt(50, 40)}L${pt(34, 26)}L${pt(34, -24)}Z" fill="#3aa0dd"/><path class="st-sea" d="M${pt(46, -8)}q3 -1.4 6 0M${pt(48, 4)}q3 -1.4 6 0" stroke="#d5f1ff" stroke-width=".8" fill="none"/>`;
+    if (o.oval) { const e = []; for (let i = 0; i < 40; i++) e.push([Math.cos(i / 20 * Math.PI) * 38.5, Math.sin(i / 20 * Math.PI) * 27.5]); g += path(poly(e), "#2a7d49"); }
+    g += (o.antes || "");
+    const T = tras.sort((a, b) => a.ym - b.ym), F = frente.sort((a, b) => a.ym - b.ym);
+    g += arq(T) + pontas(T) + gramado(o.terra, mini) + (o.meio || "") + arq(F) + pontas(F) + povo(T.filter(f => !f.cob || o.oval).concat(F)) + parede(F) + cobre(T.filter(f => f.cob)) + cobre(F.filter(f => f.cob));
+    if (o.arcos) { const L = lado("b")[0] + PH, M = lado("l")[0] + PW; g += str([[-1, 0], [1, 0]].map(([s]) => `M${pt(-M * .8, s * (L - 4), 10)}Q${pt(0, s * (L - 4), 34)} ${pt(M * .8, s * (L - 4), 10)}`).join(""), o.arcos.length ? o.arcos : "#eef2f7", 1.6) + str([[-1], [1]].map(([s]) => `M${pt(s * (M - 2), -L * .7, 10)}Q${pt(s * (M + 2), 0, 28)} ${pt(s * (M - 2), L * .7, 10)}`).join(""), o.arcos.length ? o.arcos : "#dfe5ec", 1.4); }
+    if (o.vigas) g += [-14, 14].map(x => str(line([[x, -PH - 9, 17], [x, PH + 9, 15]]), "#d9dee6", 1.8)).join("") + path(poly([[-PW, -PH - 7, 17], [-15, -PH - 7, 17], [-15, PH + 7, 15], [-PW, PH + 7, 15]]) + poly([[PW, -PH - 7, 17], [15, -PH - 7, 17], [15, PH + 7, 15], [PW, PH + 7, 15]]), "rgba(225,232,240,.3)");
+    if (o.torres) { const w = mx - 1, h = my - 1; g = [torre(-w, -h, 25), torre(w, -h, 25)].join("") + g + torre(-w, h, 25) + torre(w, h, 25); }
+    if (o.placar) g += path(poly([[PW + 8, -8, 2], [PW + 8, 8, 2], [PW + 8, 8, 11], [PW + 8, -8, 11]].map(p => [p[0] + p[1] * .2, p[1], p[2]])), "#121722", 'stroke="#dfe5ee" stroke-width=".7"') + str(line([[PW + 8, -3, 7], [PW + 9, 5, 7]]), "#ffd42a", 1.2, 'class="st-tw"');
+    if (o.predio) g += caixa(PW + 9, -12, 11, 22, 9, "#dfe3e8") + str([2.4, 5, 7.4].map(z => line([[PW + 9.6, 10, z], [PW + 19.4, 10, z]])).join(""), "#7fa6c8", 1);
+    if (o.rampas) g += [-1, 1].map(s => { const x = s * (mx + 3), e = [0, 2.6, 5.2, 7.8]; return e.map((z, i) => `<ellipse cx="${X(x)}" cy="${Y(4, z)}" rx="4.2" ry="2.4" fill="${i % 2 ? "#eef1f5" : tom(o.fora, .8)}"/>`).join(""); }).join("");
+    if (o.cruz) { const x = 60, y = Y(PH + 2.5 + lado("b")[0], 4.6), r = 4; g += `<circle cx="${x}" cy="${y}" r="${r + .8}" fill="#151515"/><path d="M${x - 1} ${y - r}h2l-.5 ${r - .5}l${r - .5} -.5v2l-${r - .5} -.5l.5 ${r - .5}h-2l.5 -${r - .5}l-${r - .5} .5v-2l${r - .5} .5z" fill="#e30613" stroke="#fff" stroke-width=".4"/>`; }
+    return g + (o.depois || "");
   }
-  const fx = fw(10, -2, "#ffd42a", 0) + fw(110, -3, "#ff7a8a", .8) + (sp.small ? "" : fw(60, -5, "#7cd1f5", 1.5));
-  return `<svg class="stad lv4 real ${cls || ""}" viewBox="0 -6 120 84" aria-hidden="true" preserveAspectRatio="xMidYMid meet">${fx}<g transform="translate(60 44) scale(${k}) translate(-60 -44)">${g}</g></svg>`;
-}
+  const svg = (g, cls, k, vb) => `<svg class="stad ${cls || ""}" viewBox="${vb || "0 -6 120 84"}" aria-hidden="true" preserveAspectRatio="xMidYMid meet">${k ? `<g transform="translate(60 44) scale(${k}) translate(-60 -44)">${g}</g>` : g}</svg>`;
+  const guarda = (chave, f) => memo[chave] || (memo[chave] = f());
+  const VB = "2 -4 116 82", cores = (a, b) => escura(a) && !escura(b) ? [b, a] : [a, b];
+
+  function nivel(lvl, a, b, cls, forma) {
+    const mini = /mini/.test(cls || "");
+    return guarda([lvl, a, b, cls, forma].join(), () => {
+      const [c1, c2] = cores(a, b), base = { id: a + b, mini, fora: "#d9dee6", cadeira: (f, t, r, n) => (Math.floor(f.i / 5) + (r > n / 2 ? 1 : 0)) % 2 ? c2 : c1 };
+      if (lvl <= 1) { // campinho: terra batida, alambrado, casinha e árvores
+        const banco = caixa(-14, -PH - 9, 28, 3, 2.4, "#b98652") + caixa(-14, -PH - 12.5, 28, 3, 4.6, "#cc9a64");
+        return svg(monta({ ...base, lados: {}, terra: 1, antes: path(poly([[-41, -30], [41, -30], [44, 29], [-44, 29]]), "#7cb85a") + path(poly([[-36, -25], [36, -25], [38, 25], [-38, 25]]), "#c79559") + arvore(-37, -25, 1.35) + arvore(-29, -29, 1.1) + arvore(38, -24, 1.4) + banco, depois: `<g class="st-ball"><circle cx="66" cy="47" r="1.9" fill="#fff" stroke="#1b2233" stroke-width=".6"/></g>` + str(line([[-40, 27, 0], [-40, 27, 4], [-14, 27, 4]]) + line([[14, 27, 4], [40, 27, 4], [40, 27, 0]]) + [-31, -22, -14, 14, 22, 31].map(x => line([[x, 27, 0], [x, 27, 4]])).join(""), "#f2f5f9", .8) + arvore(41, 22, 1.1) + bandeira(-40, 27, 3, c1) }), "lv1 " + (cls || ""), 1.18, VB);
+      }
+      if (lvl === 2) return svg(monta({ ...base, lados: { t: [13, 9, 1] }, teto: "lona", corTeto: c1, cobTam: .45, antes: path(poly([[-41, -36], [41, -36], [44, 30], [-44, 30]]), "#74ad58") + path(poly([[-37, -33], [37, -33], [39, 26], [-39, 26]]), "#b9bfc8") + arvore(-39, -12, 1.1) + arvore(40, -14, 1.2), depois: caixa(-36, 25, 13, 5, 5, c1) + str(line([[-20, 28, 3], [38, 28, 3]]) + [-20, -10, 0, 10, 20, 30, 38].map(x => line([[x, 28, 0], [x, 28, 3]])).join(""), "#eef2f7", .7) + torre(-38, 20, 23) + torre(39, 20, 23) + bandeira(-30, 26, 5, c2) }), "lv2 " + (cls || ""), 1.08, VB);
+      if (lvl === 3) return svg(monta({ ...base, lados: { t: [15, 12, 1], b: [11, 6], l: [11, 8], r: [11, 8] }, fachada: "pilar", fora: "#dde2ea", torres: 1, teto: "lona", cobTam: .5, placar: 1, depois: bandeira(-20, -34, 15, c1) + bandeira(18, -34, 15, c2, .4) }), "lv3 " + (cls || ""), .98, VB);
+      return svg(monta({ ...base, oval: forma !== "r", cantos: 1, aneis: 2, lados: { t: [17, 14, 1], b: [15, 9, 1], l: [16, 12, 1], r: [16, 12, 1] }, cobCanto: 1, cobTam: .55, fachada: "led", luz: "#ffe27a", fora: escura(c1) ? c1 : tom(c1, .8) }), "lv4 " + (cls || ""), .95, VB);
+    });
+  }
+  function real(nome, a, b, cls) {
+    const mini = /mini/.test(cls || "");
+    return guarda([nome, a, b, cls].join(), () => {
+      const sp = (typeof STADIUMS !== "undefined" && STADIUMS[nome]) || { type: "box", ext: "#dfe3ea", sides: { b: { d: 3, roof: 1 }, t: { d: 3, roof: 1 }, l: { d: 2 }, r: { d: 2 } }, corners: 1 }, S = sp.seats || [a, b], oval = sp.type === "bowl", fc = sp.facade && sp.facade.kind;
+      const o = { id: nome, mini, oval, fora: sp.ext, aneis: sp.tiers === 2 || (!oval && !sp.small) ? 2 : 1, abre: sp.open, torres: sp.towers, lago: sp.lake, predio: sp.gapBuilding, rampas: sp.ramps, arcos: sp.arches ? sp.arcC || 1 : 0, vigas: sp.retract, placar: sp.placar, cruz: sp.cross,
+        fachada: sp.glass || fc === "glass" ? "vidro" : sp.pillars === "y" ? "y" : { colonial: "colonial", led: "led", stripes: "listra", screen: "telao", vigia: "vigia", boca: "boca" }[fc] || (sp.small ? "tijolo" : "pilar"), luz: tom(S[0], 1.45) };
+      if (oval) { const c = sp.roof && sp.roof !== "none" ? 1 : 0, p = sp.roof === "partial", h = sp.small ? .82 : 1; Object.assign(o, { cantos: 1, lados: { t: [16 * h, 14 * h, c], b: [15 * h, 9 * h, c], l: [16 * h, 12 * h, p ? 0 : c], r: [16 * h, 12 * h, p ? 0 : c] }, teto: { petal: "petala", opaque: "opaca" }[sp.roof] || "lona", cobTam: sp.roof === "membrane" ? .42 : .55 }); }
+      else { const d = sp.sides || {}, t = (k, h) => d[k] && d[k].d ? [4 + d[k].d * 3.3, (3 + d[k].d * 3) * h, d[k].roof] : null; Object.assign(o, { cantos: sp.corners, cobCanto: sp.corners && d.l && d.l.roof, lados: { t: t("t", 1), b: t("b", .62), l: t("l", .84), r: t("r", .84) }, teto: escura(sp.ext) ? "escura" : "lona", cobTam: .5 }); }
+      o.cadeira = (f, t, r, n, rnd) => { if (sp.mosaic) { const u = rnd(); return S[u < .5 ? 0 : 1 + Math.floor(rnd() * (S.length - 1))] || S[0]; } if (sp.sectors) return t || (!sp.tiers || sp.tiers < 2) && r > n / 2 ? S[0] : S[1 + Math.floor(f.i / (mini ? 5 : 8)) % (S.length - 1)]; return r === Math.floor(n / 2) && S[1] ? S[1] : S[0]; };
+      return svg(monta(o), "lv4 real " + (cls || ""), sp.small ? .98 : .94, VB);
+    });
+  }
+  function praia(a, b, cls) { // Litoral: o estádio na areia, com mar e coqueiros
+    const mini = /mini/.test(cls || "");
+    return guarda(["praia", a, b, cls].join(), () => {
+      const [c1, c2] = cores(a, b), coq = (x, y, k) => `<g transform="translate(${X(x)} ${Y(y)}) scale(${k})"><path d="M0 0Q-1 -7 1.5 -13" stroke="#8b6a46" stroke-width="1.8" fill="none"/><path class="st-palm" d="M1.5 -13q-6 -3 -9 2M1.5 -13q-3 -6 -9 -5M1.5 -13q3 -6 9 -4M1.5 -13q6 -2 8 4M1.5 -13q1 4 -2 7" stroke="#2f9e57" stroke-width="2.1" fill="none" stroke-linecap="round"/></g>`;
+      return svg(monta({ id: a + "p", mini, fora: "#f1e3c4", lados: { t: [14, 11, 1], l: [10, 7], r: [10, 7], b: [8, 4] }, cadeira: (f, t, r) => (r + Math.floor(f.i / 4)) % 2 ? c1 : c2, corTeto: escura(c1) ? "#f7f9fc" : c1, cobTam: .5, fachada: "tijolo",
+        antes: `<path d="M4 66Q2 20 30 8Q60 -2 92 8Q120 22 116 60Q100 80 60 80Q20 80 4 66Z" fill="#f3d692"/><path d="M4 66Q20 80 60 80Q100 80 116 60Q112 70 96 72Q60 80 26 70Q10 66 4 58Z" fill="#3fb2e8"/><path class="st-sea" d="M14 68q5 -2 10 1t10 2M44 77q6 -2 12 0M80 75q6 -3 12 -1" stroke="#fff" stroke-width="1" fill="none" opacity=".85"/>` + coq(-46, -14, 1.05) + coq(46, -18, 1.15), depois: coq(-45, 24, .95) + path(poly([[40, 27, 0], [46, 27, 0], [43, 27, 7]]), "#ff5a5f") + bandeira(0, -33, 15, c1) }), "beach " + (cls || ""), 0, VB);
+    });
+  }
+  return { nivel, real, praia };
+})();
+function stadium(lvl, a, b, cls, shape) { return EST.nivel(lvl, a || "#19c37d", b || "#ffffff", cls || "", shape || ""); }
+function realStadium(name, a, b, cls) { return EST.real(name, a, b, cls || ""); }
+function beach(a, b, cls) { return EST.praia(a, b, cls || ""); }

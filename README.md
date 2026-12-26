@@ -7,15 +7,25 @@ O clássico jogo de tabuleiro de comprar e construir, com a cara do futebol bras
 🧱 **Todos os jogos da turma:** https://central-da-resenha.vercel.app (o botão no topo da página inicial leva até lá)
 
 ## Como funciona
-- Na sua vez, você rola os dados e anda pelo tabuleiro de 40 casas. Toda **volta completa** vale R$ 200 de bônus.
-- Caiu num clube, estádio ou patrocínio sem dono? Pode comprar. Se não quiser, ele vai a **leilão ao vivo** para a sala toda.
+- Na sua vez, você rola os dados e anda pelo tabuleiro de 40 casas. Toda **volta completa** vale R$ 3 mi de bônus.
+- Caiu num clube, estádio ou patrocínio sem dono? Pode comprar e já escolher o nível do estádio. Se não quiser, ele vai a **leilão ao vivo** para a sala toda.
 - Caiu na propriedade de alguém? Paga o **ingresso** e pode **recomprar** a propriedade por 1,5× o que foi investido nela. O dinheiro vai para o dono.
-- Caiu de novo na sua própria casa? Pode **construir o próximo nível** do estádio.
+- Caiu de novo na sua própria casa? Pode **subir o estádio**, até mais de um nível de uma vez.
 - Tirou dupla? Joga de novo. Três duplas seguidas é expulsão.
 - Depois da sua jogada, a vez passa sozinha.
 
 ## Do campinho ao estádio do clube
-Todo clube comprado começa no **Campinho (N1)**. Cada vez que o dono cai de novo na casa, pode subir um nível: **Campinho → Estádio de Bairro (N2) → Estádio (N3) → o estádio de verdade do clube (N4)**, como Allianz Parque, Maracanã e Mineirão. O nível aparece em cada casa do tabuleiro, e cada um cobra um ingresso bem maior. No último nível ninguém consegue mais recomprar.
+O estádio tem quatro níveis: **Campinho (N1) → Estádio de Bairro (N2) → Estádio (N3) → o estádio de verdade do clube (N4)**, como Allianz Parque, Maracanã e Mineirão. Quanto mais alto, maior o ingresso, e no N4 ninguém consegue mais recomprar.
+
+O nível liberado depende de quantas voltas a pessoa já completou:
+
+| Volta | Vai até | Como |
+|---|---|---|
+| 1ª | N2 | na compra ou caindo de novo no clube |
+| 2ª | N3 | na compra ou caindo de novo no clube |
+| 3ª em diante | N4 | só caindo de novo no clube |
+
+O estádio aparece em 3D dentro da casa, com as cores do clube e o nível. Os N4 são desenhos simplificados inspirados nos estádios reais (formato, cobertura, cores das cadeiras e fachada); a ficha de cada um fica em `STADIUMS`, em `src/dados.js`.
 
 Os **clubes grandes (★)** cobram 25% a mais de ingresso.
 
@@ -31,6 +41,8 @@ Os **clubes grandes (★)** cobram 25% a mais de ingresso.
 | São Paulo | Bragantino, São Paulo, Corinthians |
 | Os Gigantes | Palmeiras, Flamengo |
 
+Cada estado tem a sua cor e a sigla escrita na faixa da casa (GO, NE, PR, RS, MG, RJ, SP). Os Gigantes levam ★★, o Litoral uma faixa listrada (MAR) e, no tabuleiro de 52 casas, os clubes de fora usam EXT.
+
 Quem completa um estado cobra o **dobro de ingresso** em todos os clubes dele.
 
 Além dos clubes:
@@ -38,18 +50,22 @@ Além dos clubes:
 - **Patrocínios**: Patrocínio Master e Material Esportivo. Cobram 4× os dados, ou 10× com os dois.
 
 ## Casas especiais
-- **Largada**: R$ 200 de bônus a cada volta completa.
+- **Largada**: R$ 3 mi de bônus a cada volta completa.
+- As cartas ficam na tela até a pessoa da vez tocar em **Continuar** (ou por 15 segundos).
 - **VAR**: cartas de sorte e revés, como pênalti a favor, gol anulado, cartão vermelho e **disputa de pênaltis**.
 - **Mercado da Bola**: prêmios, despesas e bilheteria.
-- **STJD**: quem é expulso fica suspenso. Para sair: tirar uma dupla, pagar R$ 50 ou usar o efeito suspensivo. Na 3ª tentativa, paga e sai.
-- **Concentração**: com o bicho ligado, impostos e multas se acumulam aqui e quem cair leva tudo.
-- **Fair Play Financeiro** e **Multa da CBF**: impostos.
+- **STJD**: quem é expulso fica suspenso. Para sair: tirar uma dupla, pagar R$ 500 mil ou usar o efeito suspensivo. Na 3ª tentativa, paga e sai.
+- **Viagem** (canto do tabuleiro): quem cai aqui escolhe, na próxima jogada, qualquer casa para onde voar (menos "Expulso!"), direto no tabuleiro. A passagem custa **R$ 2 mi** fixos. Se passar pela Largada, ganha o bônus. Com o bicho ligado, impostos e multas se acumulam aqui e quem cair leva tudo.
+- **Copa do Mundo** (canto do tabuleiro): quem cai aqui escolhe um clube seu para ser a sede. O ingresso da sede vale 2× na primeira Copa e **dobra a cada nova Copa, seja de quem for**: 4×, 8×, 16×. O teto padrão é 16×, e na sala dá para baixar para 8× ou tirar o teto. A carta **Classificado para a Copa!**, do VAR e do Mercado, leva direto para esta casa.
+- **Cartas de ataque**, no VAR e no Mercado: **Estádio interditado!** demole um nível de um estádio adversário (é o jeito de derrubar um nível 4), e **Apagão no estádio!** corta a luz de um estádio adversário por 3 rodadas do dono, sem cobrar ingresso. Quem tira a carta escolhe o alvo no tabuleiro.
+- **Fair Play Financeiro**: imposto.
+- **Expulso!**: fica na lateral do tabuleiro e manda para o STJD.
 
 ## Disputa de pênaltis
 Quem tira a carta escolhe um adversário. Os dois alternam: um escolhe em segredo o canto da cobrança (esquerda, meio ou direita) e o outro escolhe para onde o goleiro pula. São 3 cobranças para cada e, se empatar, alternadas. Quem vencer leva o dinheiro do outro.
 
 ## Dinheiro apertado
-Quando estiver devendo, você pode vender propriedades para o banco por metade do que foi investido. Se a dívida não fechar, é falência: tudo vai para quem você devia.
+Quando o dinheiro não cobre a conta, abre uma tela com o que você deve, o que tem no caixa e quanto falta. As suas propriedades aparecem numa lista com o valor de venda de cada uma (metade do que foi investido) e a venda mais barata que resolve já vem marcada: é só trocar o que quiser e confirmar tudo de uma vez. Dá para espiar o tabuleiro antes de decidir. Se a dívida não fechar, é falência: tudo vai para quem você devia.
 
 ## Negociações (opcional)
 Se a sala ligar as negociações, dá para propor trocas de clubes e dinheiro com outro jogador. Troca que daria a vitória na hora para alguém não vale.
@@ -63,7 +79,7 @@ De 4 a 16 jogadores, em número par. Cada um tem o seu dinheiro e os seus clubes
 - **Último que sobrou**: todos os outros faliram.
 
 ## Opções da sala
-Dinheiro inicial, vitória na hora (sim/não), duração da partida (30 min a 2 h, ou sem limite), critério do fim do tempo, tempo por jogada, bicho na Concentração, leilão e negociações.
+Dinheiro inicial, vitória na hora (sim/não), duração da partida (30 min a 2 h, ou sem limite), critério do fim do tempo, tempo por jogada, bicho acumulado, leilão e negociações.
 
 ## Fim da partida
 Quando alguém fica sem dinheiro, a falência ganha uma cena de tela cheia, com a camisa rasgando ao meio. O campeão também tem a sua: troféu 3D, confete e fanfarra. Um toque pula a cena.

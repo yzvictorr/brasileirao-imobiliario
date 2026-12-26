@@ -333,7 +333,8 @@ function now() { return Date.now() + (NET.off || 0); }
 function pl(pid) { return (S && S.players.find(p => p.pid === pid)) || { name: "?", color: "#8d9bb4", av: "" }; }
 function toast(t) { const el = $("#toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove("on"), 2800); }
 function isMobile() { return window.innerWidth < 900; }
-function fm(n) { const neg = n < 0; return (neg ? "−" : "") + "R$ " + String(Math.abs(Math.round(n))).replace(/\B(?=(\d{3})+(?!\d))/g, "."); }
+function fm(n) { return (n < 0 ? "−" : "") + reais(n); }
+function mi(v) { return Math.max(0, Math.round((parseFloat(String(v || "").replace(",", ".")) || 0) * 100)); } // o que a pessoa digita em milhões vira a unidade do jogo
 function plural(n, a, b) { return n === 1 ? a : b; }
 function online(pid) { return !S.on || S.on[pid] !== 0; }
 function tag(pid, extra) { const p = pl(pid); return `<span class="tagw" style="--c:${p.color}"><i class="av">${AV(p)}</i>${esc(p.name)}${extra || ""}</span>`; }
@@ -358,10 +359,13 @@ function r5(x) { return Math.round(x / 5) * 5; }
 function clubRent(b, lvl, full) { return r5(b.price * RENT_MULT[lvl] * (b.big ? 1.25 : 1) * (full ? 2 : 1)); }
 function takeCostC(i) { return r5((S.own[i].inv || BOARD[i].price) * TAKEOVER); }
 function upCostC(i, l) { return r5(BOARD[i].price * UP_MULT[l]); }
+function costC(i, from, to) { let c = 0; for (let l = from + 1; l <= to; l++) c += upCostC(i, l); return c; }
+function lapCapC(p) { return Math.min(4, 2 + (p.laps || 0)); }
+function cupN(i) { return S.cup && S.cup.i === i ? S.cup.n : 1; }
 function rentNow(i) {
-  const b = BOARD[i], o = S.own[i]; if (!o) return 0;
-  if (b.k === "club") return clubRent(b, o.lvl || 1, ownsG(o.pid, b.g));
-  if (b.k === "lit") return LIT_RENT[LITS.filter(j => sameT(ownerOf(j), o.pid)).length - 1];
+  const b = BOARD[i], o = S.own[i]; if (!o || o.luz) return 0;
+  if (b.k === "club") return clubRent(b, o.lvl || 1, ownsG(o.pid, b.g)) * cupN(i);
+  if (b.k === "lit") return LIT_RENT[LITS.filter(j => sameT(ownerOf(j), o.pid)).length - 1] * cupN(i);
   return null;
 }
 
@@ -440,41 +444,83 @@ const LOGO = `<svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox
 
 /* ---------- peças visuais ---------- */
 function crest(b, cls) { return `<span class="crestf ${cls || ""}" style="--a:${b.a};--b:${b.b}">${esc(b.s)}${window.ESCUDOS !== false && TM[b.s] ? `<img src="https://tmssl.akamaized.net/images/wappen/head/${TM[b.s]}.png" alt="" loading="lazy" onerror="this.remove()">` : ""}</span>`; }
-const LIT_COLOR = "#2bc0c9";
+const LIT_COLOR = "#12b5a6";
 function stName(i, lvl) { const b = BOARD[i]; return lvl >= 4 && b.st ? b.st : LEVELS[lvl]; }
 function artOf(i, lvl) { const b = BOARD[i]; return b.k === "lit" ? beach(b.a, b.b) : lvl >= 4 && b.st ? realStadium(b.st, b.a, b.b) : stadium(lvl, b.a, b.b, "", b.shape); }
 function hasArt(b) { return b.k === "club" || b.k === "lit"; }
-function sqIcon(b) { return { lit: "stadium", util: b.s === "PAT" ? "handshake" : "shirt", var: "var", mkt: "bag", tax: "coin", jail: "gavel", park: "bus", gojail: "card", go: "go" }[b.k]; }
+function sqIcon(b) { return { lit: "stadium", util: b.s === "PAT" ? "handshake" : "shirt", var: "var", mkt: "bag", tax: "coin", copa: "trophy", jail: "gavel", park: "bus", gojail: "card", go: "go" }[b.k]; }
 
 /* ---------- tabuleiro ---------- */
 const CORNER = 1.55; let UNITS = CORNER * 2 + 9;
 function rc(i) { const n = SIDE, L = n + 1; if (i <= n) return [L, L - i]; if (i <= 2 * n) return [L - (i - n), 1]; if (i <= 3 * n) return [1, i - 2 * n + 1]; return [i - 3 * n + 1, L]; }
 function trackCenter(k) { UNITS = CORNER * 2 + (SIDE - 1); return k === 1 ? CORNER / 2 : k === SIDE + 1 ? UNITS - CORNER / 2 : CORNER + (k - 2) + 0.5; }
 function sqXY(i) { const [r, c] = rc(i); return [trackCenter(c) / UNITS * 100, trackCenter(r) / UNITS * 100]; }
+// desenhos das casas especiais e dos cantos (viewBox 60x60 e 100x100)
+const CASA_ART = {
+  var: `<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M22 46h16l3 8H19z" fill="#8fa3c4"/><rect x="4" y="8" width="52" height="38" rx="5" fill="#0c1730"/><rect x="8" y="12" width="44" height="30" rx="2" fill="#2d9f59"/><path d="M8 22h44M8 32h44" stroke="#3bb469" stroke-width="5"/><path d="M16 12v30M40 12v18h12" stroke="#fff" stroke-width="1.4" fill="none"/><path d="M29 12v30" stroke="#ff4d61" stroke-width="2" stroke-dasharray="3 2"/><rect x="10" y="33" width="24" height="8" rx="1.5" fill="#0c1730"/><text x="22" y="39.6" font-size="7.5" font-weight="900" font-family="Arial" text-anchor="middle" fill="#7cd1f5">VAR</text><circle cx="45" cy="36" r="3" fill="#fff"/></svg>`,
+  mkt: `<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M22 18v-6q0-4 4-4h8q4 0 4 4v6" fill="none" stroke="#5a3417" stroke-width="4"/><rect x="5" y="18" width="50" height="34" rx="5" fill="#9a5b34"/><path d="M5 30h50" stroke="#7a4524" stroke-width="3"/><rect x="25" y="26" width="10" height="9" rx="2" fill="#f7c948"/><g transform="rotate(-9 30 14)"><rect x="12" y="10" width="17" height="10" rx="1" fill="#74c98a"/><circle cx="20.5" cy="15" r="2.6" fill="#2b8a4a"/></g><rect x="31" y="9" width="17" height="10" rx="1" fill="#8fdaa2" transform="rotate(8 39 14)"/><path d="M12 18h36" stroke="#5a3417" stroke-width="2"/></svg>`,
+  tax: `<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M12 6h30l8 8v40H12z" fill="#fff" stroke="#1d2a44" stroke-width="2"/><path d="M42 6v8h8" fill="#d5dbe6" stroke="#1d2a44" stroke-width="2"/><path d="M18 20h20M18 27h26M18 34h16" stroke="#9aa6bb" stroke-width="2.6"/><circle cx="41" cy="43" r="11" fill="#f7c948" stroke="#a8780c" stroke-width="2"/><path d="M41 36.5v13M44.5 39.5q-7-2-7 1.4 0 2.6 3.6 2.6t3.6 2.6q0 3.200-7 1.200" fill="none" stroke="#7a5608" stroke-width="2"/></svg>`,
+  PAT: `<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M17 36v18M43 36v18" stroke="#5b6880" stroke-width="4"/><rect x="4" y="10" width="52" height="28" rx="3" fill="#1d2a44"/><rect x="7" y="13" width="46" height="22" rx="1.500" fill="#7d3fa8"/><path d="M15 29l6-9 6 6 7-9 11 12z" fill="#f7c948"/><path d="M12 10V5M30 10V5M48 10V5" stroke="#5b6880" stroke-width="2.500"/><circle cx="12" cy="5" r="2.500" fill="#fff3b8"/><circle cx="30" cy="5" r="2.500" fill="#fff3b8"/><circle cx="48" cy="5" r="2.500" fill="#fff3b8"/></svg>`,
+  MAT: `<svg viewBox="0 0 60 60" aria-hidden="true"><path d="M20 8 6 16l5 13 6-2v25h26V27l6 2 5-13-14-8q-10 8-20 0z" fill="#7d3fa8" stroke="#4d2270" stroke-width="2"/><path d="M23 10q7 5 14 0" fill="none" stroke="#f7c948" stroke-width="3"/><path d="M17 36h26" stroke="#f7c948" stroke-width="5"/><circle cx="47" cy="48" r="9" fill="#fff" stroke="#1d2a44" stroke-width="1.800"/><path d="M47 43l4.500 3.200-1.700 5.300h-5.600l-1.700-5.300z" fill="#1d2a44"/></svg>`,
+  go: `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M0 100V0h100z" fill="#e8b32b" opacity=".55"/><path d="M24 84V22" stroke="#1d2a44" stroke-width="4"/><g class="st-wave"><rect x="26" y="22" width="44" height="28" fill="#fff"/>${[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].filter(k => (k % 4 + Math.floor(k / 4)) % 2).map(k => `<rect x="${26 + k % 4 * 11}" y="${22 + Math.floor(k / 4) * 9.33}" width="11" height="9.33" fill="#1d2a44"/>`).join("")}</g><path d="M92 74H52v-11L34 80l18 17V86h40z" fill="#d8243c" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>`,
+  jail: `<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M16 38 50 18l34 20z" fill="#5b6880"/><rect x="20" y="38" width="60" height="46" fill="#dfe5ee"/><rect x="14" y="84" width="72" height="7" fill="#5b6880"/><rect x="32" y="48" width="36" height="36" fill="#1d2a44"/><circle cx="50" cy="60" r="7" fill="#e8b98f"/><path d="M38 84q0-15 12-15t12 15z" fill="#f28c28"/>${[36, 43, 50, 57, 64].map(x => `<path d="M${x} 48v36" stroke="#b9c3d3" stroke-width="2.600"/>`).join("")}<circle cx="50" cy="30" r="4.500" fill="#f7c948"/></svg>`,
+  copa: `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#0e7a43"/><g fill="#1a9a57"><path d="M50 60L-10 34V8zM50 60L10-8H34zM50 60L58-8H84zM50 60L110 6V34z"/></g><circle cx="50" cy="46" r="33" fill="#ffe08a" opacity=".28"/><path d="M34 84h32v8H34z" fill="#1d2a44"/><path d="M38 76h24l3 8H35z" fill="#0b5a32" stroke="#1d2a44" stroke-width="2"/><path d="M42 76q6-12-4-26-8-12-2-22h28q6 10-2 22-10 14-4 26z" fill="#f7c948" stroke="#1d2a44" stroke-width="2.4" stroke-linejoin="round"/><path d="M44 72q6-12-2-26M56 72q-6-12 2-26" fill="none" stroke="#b9820f" stroke-width="2.4"/><circle cx="50" cy="24" r="16" fill="#ffd95e" stroke="#1d2a44" stroke-width="2.4"/><path d="M36 20q14 8 28 0M36 30q14-6 28 0M50 8q-9 16 0 32 9-16 0-32" fill="none" stroke="#b9820f" stroke-width="2"/><path d="M40 16q4-5 9-5" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/><g fill="#fff"><path d="M14 62l2 5 5 .4-4 3.300 1.300 5-4.300-2.800-4.300 2.800 1.300-5-4-3.300 5-.4zM86 62l2 5 5 .4-4 3.300 1.300 5-4.300-2.800-4.300 2.800 1.300-5-4-3.300 5-.4z"/></g></svg>`,
+  park: `<svg viewBox="0 0 100 100" aria-hidden="true"><rect width="100" height="100" fill="#8fd3f4"/><path d="M0 70h100v30H0z" fill="#5a6780"/><path d="M6 86h16M32 86h16M58 86h16M84 86h16" stroke="#fff" stroke-width="3"/><path d="M12 22q4-8 13-5 8-6 14 3 8 1 6 8H10q-4-4 2-6z" fill="#fff" opacity=".9"/><path d="M8 70V50h9V38h10v12h9v20z" fill="#1d2a44"/><path d="M14 38h16l-3-8H17z" fill="#f7c948"/><g transform="rotate(-14 60 48)"><path d="M26 44q0-7 8-7h48q14 2 16 11-3 7-14 7H36q-9 0-10-11z" fill="#fff" stroke="#1d2a44" stroke-width="2"/><path d="M27 42 20 22h9l12 15z" fill="#19a463" stroke="#1d2a44" stroke-width="2"/><path d="M50 49 36 72h10l24-22z" fill="#f7c948" stroke="#1d2a44" stroke-width="2"/><path d="M84 40q8 1 11 6H82z" fill="#1d2a44"/><path d="M44 43h32" stroke="#1d2a44" stroke-width="3.4" stroke-dasharray="3.4 3"/><path d="M28 51h64" stroke="#19a463" stroke-width="2.4"/></g></svg>`,
+  gojail: `<svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="46" r="42" fill="#fff" opacity=".12"/><path d="M34 100V66q0-9 8-9h11q9 0 9 9v34z" fill="#17181d"/><path d="M34 66q0-8 8-8l4-28h10l-2 32z" fill="#e8b98f"/><rect x="38" y="6" width="25" height="35" rx="3" fill="#ff2d45" stroke="#fff" stroke-width="3" transform="rotate(9 50 24)"/><path d="M34 74h28" stroke="#f7c948" stroke-width="4"/></svg>`
+};
+const mc = v => fm(v).replace("R$ ", '<i class="rs">R$ </i>'); // nas casas do celular só cabe o número
 function square(i) {
-  const b = BOARD[i], o = S && S.own[i], sd = sideOf(i), th = T(), here = th && S.players.some(p => !p.out && p.pos === i);
-  const owner = o ? pl(o.pid) : null, [r, c] = rc(i);
-  const full = o && b.k === "club" && ownsG(o.pid, b.g);
-  const cls = `sq k-${b.k} ${b.k === "lit" ? "k-club" : ""} s-${sd} ${o ? "owned" : ""} ${full ? "full" : ""} ${o && o.lvl >= 4 ? "lock" : ""} ${UI.sq === i ? "sel" : ""} ${th && th.step !== "moving" && pl(th.pid).pos === i && !pl(th.pid).out ? "hot" : ""} ${hlSq(i) ? "hl" : ""}`;
+  const b = BOARD[i], o = S && S.own[i], sd = sideOf(i), th = T(), big = SIDE > 10;
+  const owner = o ? pl(o.pid) : null, [r, c] = rc(i), full = o && b.k === "club" && ownsG(o.pid, b.g);
+  const cls = `casa ${o && o.luz ? "escuro" : ""} k-${b.k} s-${sd} ${o ? "tem" : ""} ${full ? "cheia" : ""} ${UI.sq === i ? "sel" : ""} ${th && th.step !== "moving" && pl(th.pid).pos === i && !pl(th.pid).out ? "hot" : ""} ${hlSq(i) ? "hl" : ""} ${pickOn() ? pickOk(i) ? "alvo" + (UI.dest === i ? " foi" : "") : "apaga" : ""}`;
   const style = `grid-row:${r};grid-column:${c};${b.k === "club" ? `--g:${GROUPS[b.g].color};` : b.k === "lit" ? `--g:${LIT_COLOR};` : ""}${owner ? `--o:${owner.color};` : ""}`;
   let inner = "";
   if (sd === "c") {
-    if (b.k === "go") inner = `<div class="cn go"><b>Largada</b>${ic("go")}<small>Bônus da volta<br>+${fm(LAP_BONUS)}</small></div>`;
-    if (b.k === "jail") inner = `<div class="cn jail"><div class="bars">${ic("gavel")}<b>STJD</b></div><small>Só visitando</small></div>`;
-    if (b.k === "park") inner = `<div class="cn park">${ic("bus")}<b>Concentração</b><small>${S && S.settings.bicho ? `Bicho: <em class="num">${fm(S.pot || 0)}</em>` : "Descanso"}</small></div>`;
-    if (b.k === "gojail") inner = `<div class="cn gojail"><span class="redcard"></span><b>Expulso!</b><small>Vá para o STJD</small></div>`;
+    const t = { go: ["Largada", `Volta: +${fm(LAP_BONUS)}`], jail: ["STJD", "Só visitando"], copa: ["Copa do Mundo", `Ingresso ×${S ? cupNx() : 2}`], park: ["Viagem", S && S.settings.bicho && S.pot ? `Bicho: ${fm(S.pot)}` : `Passagem: ${fm(FLY_FEE)}`] }[b.k];
+    inner = `<span class="cart">${CASA_ART[b.k]}</span><span class="ctx"><b>${t[0]}</b><small>${t[1]}</small></span>`;
   } else if (hasArt(b)) {
-    inner = `<span class="band"></span><span class="art">${crest(b, "sm")}${o ? artOf(i, o.lvl) : `<span class="sale">${b.big ? "<i>★</i>" : ""}${fm(b.price)}</span>`}</span><div class="body"><span class="nm">${esc(SIDE > 10 && b.s ? b.s : b.n)}</span>${o ? `<span class="pr num">${fm(rentNow(i))}</span>` : ""}</div>${o && b.k === "club" ? `<i class="lvb l${o.lvl}" title="${esc(stName(i, o.lvl))}">N${o.lvl}</i>` : ""}${o && o.lvl >= 4 ? `<i class="lk">🔒</i>` : ""}`;
+    inner = `<i class="faixa"><u>${b.k === "lit" ? "MAR" : GROUPS[b.g].uf}</u></i>${o ? `<span class="predio n${o.lvl}">${b.k === "lit" ? beach(b.a, b.b, "mini") : o.lvl >= 4 && b.st ? realStadium(b.st, b.a, b.b, "mini") : stadium(o.lvl, b.a, b.b, "mini", b.shape)}</span>` : ""}<span class="info">${crest(b, "sm")}<b class="nm">${esc(big && b.s ? b.s : b.n)}</b><em class="num">${mc(o ? rentNow(i) : b.price)}</em></span>${o && b.k === "club" ? `<i class="niv l${o.lvl}" title="${esc(stName(i, o.lvl))}">${"N" + o.lvl}</i>` : ""}${cupN(i) > 1 ? `<i class="copa">🏆×${cupN(i)}</i>` : ""}${o && o.luz ? `<i class="apagao" title="Sem luz: não cobra ingresso por mais ${o.luz} rodada${o.luz > 1 ? "s" : ""}">${RAIO}<b>${o.luz}</b></i>` : ""}`;
   } else {
-    const big = SIDE > 10, lab = { lit: big ? b.s : b.n, util: big ? (b.s === "PAT" ? "Patrocínio" : "Material") : b.n, var: "VAR", mkt: big ? "Mercado" : "Mercado da Bola", tax: big ? (b.amt >= 200 ? "Fair Play" : "Multa") : b.n }[b.k];
-    inner = `<div class="body">${ic(sqIcon(b), "sqi")}<span class="nm">${esc(lab)}</span>${b.price ? `<span class="pr num">${o ? (b.k === "lit" ? fm(rentNow(i)) : "dados ×" + (UTILS.filter(j => sameT(ownerOf(j), o.pid)).length === 2 ? 10 : 4)) : fm(b.price)}</span>` : b.amt ? `<span class="pr num">−${fm(b.amt)}</span>` : ""}</div>`;
+    const lab = { util: b.s === "PAT" ? "Patrocínio" : "Material", var: "VAR", mkt: "Mercado", tax: b.amt >= 200 ? "Fair Play" : "Multa", gojail: "Expulso!" }[b.k];
+    inner = `<span class="fig">${CASA_ART[b.k === "util" ? b.s : b.k]}</span><span class="info"><b class="nm">${lab}</b>${b.price ? `<em class="num">${o ? '<i class="rs">dados </i>×' + (UTILS.filter(j => sameT(ownerOf(j), o.pid)).length === 2 ? 10 : 4) : mc(b.price)}</em>` : b.amt ? `<em class="num">−${mc(b.amt)}</em>` : b.k === "gojail" ? `<em class="num">STJD</em>` : ""}</span>`;
   }
-  return `<button class="${cls}" style="${style}" data-a="sq" data-i="${i}" aria-label="${esc(b.n)}">${inner}${owner ? `<i class="own" title="${esc(owner.name)}"><b>${AV(owner)}</b></i>` : ""}</button>`;
+  return `<button class="${cls}" style="${style}" data-a="sq" data-i="${i}" aria-label="${esc(b.n)}${owner ? ", de " + esc(owner.name) : ""}">${inner}${owner ? `<i class="dono" title="${esc(owner.name)}">${AV(owner)}</i>` : ""}</button>`;
+}
+// o campo do centro, com as duas pilhas de cartas em cima da mesa
+const CAMPO = `<svg class="campo" viewBox="0 0 100 100" aria-hidden="true" preserveAspectRatio="none"><g fill="none" stroke="rgba(255,255,255,.34)" stroke-width=".5"><rect x="2.500" y="2.500" width="95" height="95"/><path d="M2.500 50h95M28 2.500v15h44v-15M28 97.500v-15h44v15M39 2.500v6h22v-6M39 97.500v-6h22v6"/><circle cx="50" cy="50" r="12"/><path d="M41 17.500a10 10 0 0 0 18 0M41 82.500a10 10 0 0 1 18 0M2.500 6a3.500 3.500 0 0 0 3.500-3.500M94 2.500a3.500 3.500 0 0 0 3.500 3.500M2.500 94a3.500 3.500 0 0 1 3.500 3.500M94 97.500a3.500 3.500 0 0 1 3.500-3.500"/></g></svg>`;
+const PILHAS = `<div class="pilha pv"><i></i><i></i><span>${CASA_ART.var}<b>VAR</b></span></div><div class="pilha pm"><i></i><i></i><span>${CASA_ART.mkt}<b>Mercado</b></span></div>`;
+const RAIO = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1L4 14h7l-2 9L20 9h-7z" fill="#ffd84a" stroke="#1d2a44" stroke-width="1.800" stroke-linejoin="round"/></svg>`;
+function cupNx() { const n = (S.cupN || 1) * 2, mx = S.settings.cupmax; return mx ? Math.min(mx, n) : n; }
+/* escolher uma casa direto no tabuleiro: destino da viagem ou sede da Copa */
+function pickOn() { const th = T(); return !!th && th.pid === MYPID && (th.step === "pickcup" || th.step === "pickhit" || th.step === "roll" && UI.fly && !!me().fly && !me().jail && me().money >= FLY_FEE); }
+function pickOk(i) { const o = S.own[i], th = T(); if (th.step === "pickhit") return !!o && BOARD[i].k === "club" && !sameT(o.pid, MYPID) && (th.hit === "demo" ? o.lvl > 1 : !o.luz); return th.step === "pickcup" ? !!S.own[i] && sameT(S.own[i].pid, MYPID) && BOARD[i].k !== "util" : i !== me().pos && !["gojail", "park"].includes(BOARD[i].k); }
+function destTxt(i) { const b = BOARD[i], o = S.own[i]; return !isBuy(i) ? { go: "Recebe o bônus da volta", jail: "Só visitando", var: "Tira uma carta", mkt: "Tira uma carta", tax: "Paga " + fm(b.amt) }[b.k] : !o ? "Sem dono, por " + fm(b.price) : sameT(o.pid, MYPID) ? (b.k === "club" && o.lvl < Math.min(4, lapCapC(me()) + (i < me().pos ? 1 : 0)) ? "É seu: dá para subir de nível" : "É seu") : "De " + esc(pl(o.pid).name) + (rentNow(i) != null ? ", ingresso " + fm(rentNow(i)) : ""); }
+function pickBox() {
+  if (T().step === "pickhit") return hitBox();
+  const cup = T().step === "pickcup", i = UI.dest != null && pickOk(UI.dest) ? UI.dest : null, L = cup ? BOARD.map((b, k) => k).filter(pickOk) : [];
+  return `<div class="viagem"><span class="kick2">${cup ? "🏆 Copa do Mundo" : "✈️ Para onde vamos?"}</span><span class="small">${cup ? "Escolha a sede: o ingresso dela vale ×${cupNx()} até a próxima Copa." : `Toque no destino, direto no tabuleiro. A passagem custa ${fm(FLY_FEE)}.`}</span>${cup ? `<div class="sedes">${L.map(k => `<button class="btn sm ${i === k ? "gold" : ""}" data-a="dest" data-i="${k}">${crest(BOARD[k], "xs")} ${esc(BOARD[k].n)}</button>`).join("")}</div>` : ""}
+    ${i != null ? `<div class="destino">${hasArt(BOARD[i]) ? crest(BOARD[i]) : `<span class="dfig">${CASA_ART[BOARD[i].k === "util" ? BOARD[i].s : BOARD[i].k]}</span>`}<div><b>${esc(BOARD[i].n)}</b><small>${cup ? `Ingresso ${fm(rentNow(i))} ➜ ${fm(rentNow(i) / cupN(i) * cupNx())}` : destTxt(i)}</small></div></div><button class="btn gold big" data-a="${cup ? "cupgo" : "flygo"}">${cup ? "Sediar aqui" : `Viajar por ${fm(FLY_FEE)}`}</button>` : ""}${cup ? "" : `<button class="btn sm ghost" data-a="flyoff">Voltar</button>`}</div>`;
+}
+/* carta de ataque: demolir um nível ou cortar a luz */
+function hitBox() {
+  const demo = T().hit === "demo", i = UI.dest != null && pickOk(UI.dest) ? UI.dest : null, L = BOARD.map((b, k) => k).filter(pickOk).sort((x, y) => S.own[y].lvl - S.own[x].lvl || BOARD[y].price - BOARD[x].price), o = i != null && S.own[i], b = BOARD[i];
+  const cl = o && (l => clubRent(b, l, ownsG(o.pid, b.g)) * cupN(i));
+  return `<div class="viagem ataque ${demo ? "demo" : "luz"}"><span class="kick2">${demo ? "🏗️ Qual estádio vai perder um nível?" : "⚡ Qual estádio fica no escuro?"}</span>
+    ${i != null ? `<div class="alvo2"><span class="lva ${demo ? "" : "noite"}">${artOf(i, demo ? o.lvl - 1 : o.lvl)}</span><div><b>${crest(b, "xs")} ${esc(b.n)}</b>${tag(o.pid)}<small>${demo ? `${esc(stName(i, o.lvl))} vira ${esc(stName(i, o.lvl - 1))}<br>Ingresso ${fm(cl(o.lvl))} ➜ ${fm(cl(o.lvl - 1))}` : `Deixa de cobrar ${fm(cl(o.lvl))} por ${LUZ_N} rodadas`}</small></div></div><button class="btn big ataca" data-a="hitgo">${demo ? "Demolir um nível" : "Cortar a luz"}</button>` : `<span class="small">Toque num estádio do tabuleiro ou da lista.</span>`}
+    <div class="sedes">${L.map(k => `<button class="btn sm ${i === k ? "gold" : ""}" data-a="dest" data-i="${k}"><i class="pt" style="background:${pl(S.own[k].pid).color}"></i>${esc(BOARD[k].n)} <em>N${S.own[k].lvl}</em></button>`).join("")}</div></div>`;
+}
+/* escolha do nível na compra e na obra */
+function lvPick(i, from, cap) { // from 0 = compra
+  const b = BOARD[i], my = me(), base = from ? 0 : b.price, full = from ? ownsG(S.own[i].pid, b.g) : false, lo = from ? from + 1 : 1, hi = Math.min(from ? 4 : 3, cap);
+  let sel = UI.lv && UI.lv.n === T().n + ":" + i + ":" + from ? UI.lv.v : lo; if (sel > hi) sel = lo;
+  const cost = l => base + costC(i, Math.max(1, from), l), rows = [1, 2, 3, 4].filter(l => l >= lo).map(l => { const lock = l > cap, only = !from && l === 4;
+    return `<button class="lvo ${sel === l ? "on" : ""} ${only ? "so4" : ""}" data-a="lv" data-v="${l}" data-k="${T().n}:${i}:${from}" ${l > hi || my.money < cost(l) ? "disabled" : ""}><span class="lva">${artOf(i, l)}</span><b>N${l} ${esc(stName(i, l))}</b><small>${only ? "🔒 só caindo de novo aqui" : lock ? `🔒 a partir da ${l - 1}ª volta` : `${fm(cost(l))} · ingresso ${fm(clubRent(b, l, full) * (from ? cupN(i) : 1))}`}</small></button>`; }).join("");
+  return { html: `<div class="lvs">${rows}</div>`, sel, cost: cost(sel) };
 }
 function hlSq(i) { return UI.tr && (UI.tr.give.includes(i) || UI.tr.get.includes(i)); }
 function boardHTML() {
-  const th = T(), busy = th && (["buy", "auction", "card", "pickpen"].includes(th.step) || (th.pid === MYPID && me() && me().money < 0));
-  return `<div class="boardwrap ${SIDE > 10 ? "big" : ""}"><div class="board ${SIDE > 10 ? "big" : ""}" id="board" style="--side:${SIDE - 1}">${BOARD.map((b, i) => square(i)).join("")}<div class="center ${busy ? "busy" : ""}">${centerHTML()}</div></div></div>`;
+  const th = T(), busy = th && (["buy", "auction", "card", "pickpen", "pickcup", "pickhit", "upgrade"].includes(th.step) || (th.pid === MYPID && me() && me().money < 0));
+  return `<div class="boardwrap ${SIDE > 10 ? "big" : ""}"><div class="board ${SIDE > 10 ? "big" : ""}" id="board" style="--side:${SIDE - 1}">${BOARD.map((b, i) => square(i)).join("")}<div class="center ${busy ? "busy" : ""}">${CAMPO}${PILHAS}${centerHTML()}</div></div></div>`;
 }
 
 /* ---------- peões (camada que não é redesenhada) ---------- */
@@ -493,9 +539,9 @@ function syncTokens(prev) {
     const mv = th && th.pid === p.pid ? th.mv : null;
     if (mv && UI.mvSeen[p.pid] !== mv.t) {
       UI.mvSeen[p.pid] = mv.t; const path = [];
-      if (mv.jump || !mv.n) path.push(p.pos); else { const s = mv.n > 0 ? 1 : -1; for (let k = 1; k <= Math.abs(mv.n); k++) path.push(((mv.from + s * k) % 40 + 40) % 40); }
+      if (mv.jump || mv.fly || !mv.n) path.push(p.pos); else { const s = mv.n > 0 ? 1 : -1; for (let k = 1; k <= Math.abs(mv.n); k++) path.push(((mv.from + s * k) % BOARD.length + BOARD.length) % BOARD.length); }
       if (path[path.length - 1] !== p.pos) path.push(p.pos);
-      UI.tp[p.pid] = mv.from; UI.anim[p.pid] = { path, next: 0 };
+      UI.tp[p.pid] = mv.from; UI.anim[p.pid] = { path, next: mv.fly ? Date.now() + 350 : 0 }; if (mv.fly) { UI.voo = { pid: p.pid, ate: Date.now() + 2500 }; }
     } else if (!UI.anim[p.pid] && UI.tp[p.pid] !== p.pos) UI.tp[p.pid] = p.pos;
   });
 }
@@ -510,12 +556,12 @@ function placeTokens() {
     if (!el) { el = document.createElement("div"); el.className = "tok"; el.dataset.p = p.pid; L.appendChild(el); }
     const at = UI.tp[p.pid] != null ? UI.tp[p.pid] : p.pos, g = groups[at], k = g.indexOf(p.pid), n = g.length;
     let [x, y] = sqXY(at);
-    if (at === 10 && p.jail) { x -= 1.6; y -= 1.6; } else if (at === 10) { x += 2.4; y += 2.4; }
+    if (at === JAIL && p.jail) { x -= 1.6; y -= 1.6; } else if (at === JAIL) { x += 2.4; y += 2.4; }
     const spread = n > 8 ? 1.5 : n > 1 ? 1.9 : 0, cols = Math.min(n, 4), row = Math.floor(k / 4), col = k % 4, rows = Math.ceil(n / 4);
     x += (col - (cols - 1) / 2) * spread; y += (row - (rows - 1) / 2) * spread * 1.2;
     el.style.left = x + "%"; el.style.top = y + "%"; el.style.setProperty("--c", p.color);
     if (el.dataset.c !== p.color + (p.av || "")) { el.dataset.c = p.color + (p.av || ""); el.innerHTML = pawnSVG(p) + `<span class="tav">${AV(p)}</span>`; }
-    el.classList.toggle("crowd", n > 4 && n <= 8); el.classList.toggle("crowd2", n > 8);
+    el.classList.toggle("voa", !!UI.voo && UI.voo.pid === p.pid && Date.now() < UI.voo.ate); el.classList.toggle("crowd", n > 4 && n <= 8); el.classList.toggle("crowd2", n > 8);
     el.classList.toggle("turn", !!T() && T().pid === p.pid); el.classList.toggle("me", p.pid === MYPID); el.classList.toggle("jailed", !!p.jail);
   });
   L.querySelectorAll(".tok").forEach(el => { if (!seen.has(el.dataset.p)) el.remove(); });
@@ -550,55 +596,82 @@ function centerHTML() {
   const p = pl(th.pid), mine = th.pid === MYPID, my = me();
   const head = `<div class="turnhead"><span class="who" style="--c:${p.color}"><i>${AV(p)}</i><b>${mine ? "Sua vez" : esc(p.name)}</b></span>${th.step === "auction" || th.step === "pen" ? "" : dlEl(th.dl)}</div>`;
   let body = "";
-  if (th.step === "roll") {
+  if (pickOn()) body = pickBox();
+  else if (th.step === "roll") {
     const jailOpts = mine && p.jail ? `<div class="jailbox"><span>${ic("gavel")} Você está suspenso pelo STJD (tentativa ${p.jt + 1}/3)</span><div class="row cen"><button class="btn sm" data-a="jailpay" ${p.money < 50 ? "disabled" : ""}>Pagar ${fm(50)}</button>${p.free ? `<button class="btn sm green" data-a="jailcard">Usar efeito suspensivo</button>` : ""}</div></div>` : "";
-    body = diceHTML() + (mine ? `${th.again ? `<div class="kick2">Dupla! Role de novo</div>` : ""}${jailOpts}${my.money < 0 ? debtBox(my) : `<button class="btn gold big rollbtn" data-a="roll">${ic("dice")} ${p.jail ? "Tentar a dupla" : "Rolar os dados"}</button>`}`
-      : `<div class="wait">${p.jail ? "Suspenso pelo STJD. " : ""}Esperando ${esc(p.name)} rolar os dados…</div>`);
+    body = diceHTML() + (mine ? `${th.again ? `<div class="kick2">Dupla! Role de novo</div>` : ""}${jailOpts}${my.money < 0 ? debtBox(my) : `${my.fly && !my.jail && my.money >= FLY_FEE ? `<button class="btn gold big rollbtn voar" data-a="flyon">✈️ Viajar por ${fm(FLY_FEE)}</button>` : ""}<button class="btn ${my.fly && !my.jail ? "ghost sm" : "gold big"} rollbtn" data-a="roll">${ic("dice")} ${p.jail ? "Tentar a dupla" : "Rolar os dados"}</button>`}`
+      : `<div class="wait">${p.jail ? "Suspenso pelo STJD. " : ""}Esperando ${esc(p.name)} ${p.fly ? "escolher para onde viajar" : "rolar os dados"}…</div>`);
   } else if (th.step === "moving") {
-    body = diceHTML() + `<div class="wait big num">${th.dice ? th.dice[0] + th.dice[1] : ""} ${th.dice ? "casas" : ""}</div>`;
+    body = th.mv && th.mv.fly ? `<div class="wait big">✈️ ${esc(p.name)} está voando para ${esc(BOARD[p.pos].n)}</div>` : diceHTML() + `<div class="wait big num">${th.dice ? th.dice[0] + th.dice[1] : ""} ${th.dice ? "casas" : ""}</div>`;
   } else if (th.step === "buy") {
-    const i = p.pos, b = BOARD[i];
-    body = `<div class="offerbox">${deedMini(i)}${mine ? `<div class="col cen"><button class="btn gold big" data-a="buy" ${my.money < b.price ? "disabled" : ""}>Comprar por ${fm(b.price)}</button>${my.money < b.price ? `<span class="small bad">Você não tem dinheiro suficiente</span>` : ""}<button class="btn ghost sm" data-a="pass">${S.settings.leilao ? "Não comprar (vai a leilão)" : "Não comprar"}</button></div>` : `<div class="wait">${esc(p.name)} está pensando se compra o ${esc(b.n)}…</div>`}</div>`;
+    const i = p.pos, b = BOARD[i], lv = mine && b.k === "club" ? lvPick(i, 0, lapCapC(my)) : null, c = lv ? lv.cost : b.price;
+    body = `<div class="offerbox ${lv ? "comnv" : ""}">${lv ? `<div class="lvt">${crest(b)}<div><small>${esc(GROUPS[b.g].name)}${b.big ? " · ★ clube grande" : ""}</small><b>${esc(b.n)}</b></div></div>${lv.html}` : deedMini(i)}${mine ? `<div class="col cen"><button class="btn gold big" data-a="buy" data-v="${lv ? lv.sel : 1}" ${my.money < c ? "disabled" : ""}>Comprar por ${fm(c)}</button>${my.money < c ? `<span class="small bad">Você não tem dinheiro suficiente</span>` : ""}<button class="btn ghost sm" data-a="pass">${S.settings.leilao ? "Não comprar (vai a leilão)" : "Não comprar"}</button></div>` : `<div class="wait">${esc(p.name)} está pensando se compra o ${esc(b.n)}…</div>`}</div>`;
   } else if (th.step === "takeover") {
     const i = p.pos, b = BOARD[i], o = S.own[i], c = takeCostC(i);
     body = `<div class="offerbox">${bigDeed(i)}<div class="col cen choice"><span class="kick2">🔁 Recompra</span>${mine ? `<span class="small">Você pagou o ingresso. Quer tomar o ${esc(b.n)} de ${esc(pl(o.pid).name)}?</span><button class="btn gold big" data-a="takeover" ${my.money < c ? "disabled" : ""}>Recomprar por ${fm(c)}</button><span class="small muted">O dinheiro vai todo para ${esc(pl(o.pid).name)}. O estádio continua no mesmo nível.</span><button class="btn ghost sm" data-a="skip">Agora não</button>` : `<div class="wait">${esc(p.name)} pode recomprar o ${esc(b.n)} de ${esc(pl(o.pid).name)} por ${fm(c)}…</div>`}</div></div>`;
   } else if (th.step === "upgrade") {
-    const i = p.pos, b = BOARD[i], o = S.own[i], c = upCostC(i, o.lvl + 1);
-    body = `<div class="upbox"><span class="kick2">🏗️ Obra no ${esc(b.n)}${o.pid !== th.pid ? ` · clube de ${esc(pl(o.pid).name)}` : ""}</span><div class="uprow"><div class="upst">${artOf(i, o.lvl)}<small>${stName(i, o.lvl)}</small></div><span class="arrow">➜</span><div class="upst next">${artOf(i, o.lvl + 1)}<small>${stName(i, o.lvl + 1)}</small></div></div>
-      <div class="small">Ingresso: ${fm(clubRent(b, o.lvl, ownsG(o.pid, b.g)))} ➜ <b class="ok">${fm(clubRent(b, o.lvl + 1, ownsG(o.pid, b.g)))}</b>${o.lvl + 1 === 4 ? " · 🔒 ninguém mais recompra" : ""}</div>
-      ${mine ? `<div class="row cen"><button class="btn gold big" data-a="upgrade" ${my.money < c ? "disabled" : ""}>Construir por ${fm(c)}</button><button class="btn ghost sm" data-a="skip">Agora não</button></div>` : `<div class="wait">${esc(p.name)} está decidindo se constrói…</div>`}</div>`;
+    const i = p.pos, b = BOARD[i], o = S.own[i], lv = mine ? lvPick(i, o.lvl, lapCapC(my)) : null;
+    body = `<div class="upbox"><span class="kick2">🏗️ Obra no ${esc(b.n)}${o.pid !== th.pid ? ` · clube de ${esc(pl(o.pid).name)}` : ""}</span>${mine ? `<span class="small">Hoje: N${o.lvl} ${esc(stName(i, o.lvl))}, ingresso ${fm(rentNow(i))}</span>${lv.html}<div class="row cen"><button class="btn gold big" data-a="upgrade" data-v="${lv.sel}" ${my.money < lv.cost ? "disabled" : ""}>Construir por ${fm(lv.cost)}</button><button class="btn ghost sm" data-a="skip">Agora não</button></div>` : `<div class="uprow"><div class="upst">${artOf(i, o.lvl)}<small>${stName(i, o.lvl)}</small></div><span class="arrow">➜</span><div class="upst next">${artOf(i, o.lvl + 1)}<small>${stName(i, o.lvl + 1)}</small></div></div><div class="wait">${esc(p.name)} está decidindo se constrói…</div>`}</div>`;
   } else if (th.step === "card" && th.card) {
     body = cardHTML(th.card);
   } else if (th.step === "auction" && th.auc) {
     body = auctionHTML(th.auc);
+  } else if (th.step === "pickcup") {
+    body = `<div class="viagem"><span class="kick2">🏆 Copa do Mundo</span><div class="wait">${esc(p.name)} está escolhendo a sede…</div></div>`;
+  } else if (th.step === "pickhit") {
+    body = `<div class="viagem"><span class="kick2">${th.hit === "demo" ? "🏗️ Estádio interditado" : "⚡ Apagão no estádio"}</span><div class="wait">${esc(p.name)} está escolhendo o alvo…</div></div>`;
   } else if (th.step === "pickpen") {
-    body = `<div class="penpick"><div class="kick2">⚽ Disputa de pênaltis valendo ${fm(th.pen ? th.pen.prize : 150)}</div>${mine ? `<span class="small muted">Escolha quem vai encarar:</span><div class="row cen">${S.players.filter(x => !x.out && !sameT(x.pid, MYPID)).map(x => `<button class="btn sm" data-a="penpick" data-k="${x.pid}" style="--c:${x.color}">${tag(x.pid)}</button>`).join("")}</div>` : `<div class="wait">${esc(p.name)} está escolhendo o adversário…</div>`}${dlEl(th.dl)}</div>`;
+    body = `<div class="penpick"><div class="kick2">⚽ Disputa de pênaltis valendo ${fm(th.pen ? th.pen.prize : 200)}</div>${mine ? `<span class="small muted">Escolha quem vai encarar:</span><div class="row cen">${S.players.filter(x => !x.out && !sameT(x.pid, MYPID)).map(x => `<button class="btn sm" data-a="penpick" data-k="${x.pid}" style="--c:${x.color}">${tag(x.pid)}</button>`).join("")}</div>` : `<div class="wait">${esc(p.name)} está escolhendo o adversário…</div>`}${dlEl(th.dl)}</div>`;
   } else if (th.step === "pen") {
     body = `<div class="wait">⚽ Disputa de pênaltis rolando…</div>`;
   } else if (th.step === "end") {
-    body = diceHTML() + lastLines() + (mine && my.money < 0 ? debtBox(my) : `<div class="passbar"><span class="wait small">${mine ? "Sua jogada acabou. Passando a vez…" : `Fim da jogada de ${esc(p.name)}…`}</span>${mine ? `<button class="btn sm ghost" data-a="end">Passar agora</button>` : ""}</div>`);
+    body = diceHTML() + lastLines() + (mine && my.money < 0 ? debtBox(my) : p.money < 0 ? `<div class="wait">${esc(p.name)} deve ${fm(-p.money)} e está escolhendo o que vender…</div>` : `<div class="passbar"><span class="wait small">${mine ? "Sua jogada acabou. Passando a vez…" : `Fim da jogada de ${esc(p.name)}…`}</span>${mine ? `<button class="btn sm ghost" data-a="end">Passar agora</button>` : ""}</div>`);
   }
   return `<div class="wm">Brasileirão<b>Imobiliário</b></div><div class="lights"><i></i><i></i><i></i><i></i></div>` + head + `<div class="cbody">${body}</div>` + centerFoot() + eventHTML();
 }
 function centerFoot() {
   const left = S.endAt ? `<span class="pill">${ic("clock")} <b class="num" data-end="${S.endAt}">–</b></span>` : "";
-  return `<div class="cfoot">${left}${S.settings.bicho ? `<span class="pill" title="Bicho acumulado na Concentração">💰 ${fm(S.pot || 0)}</span>` : ""}${S.ev ? `<span class="pill evpill" title="${esc(S.ev.d)}">📣 ${esc(S.ev.n)}</span>` : ""}<span class="pill">Rodada ${Math.max(1, Math.ceil((T().n || 1) / Math.max(1, S.players.filter(p => !p.out).length)))}</span></div>`;
+  return `<div class="cfoot">${left}${S.settings.bicho ? `<span class="pill" title="Bicho acumulado: leva quem cair na Viagem">💰 ${fm(S.pot || 0)}</span>` : ""}${S.ev ? `<span class="pill evpill" title="${esc(S.ev.d)}">📣 ${esc(S.ev.n)}</span>` : ""}${S.cup ? `<span class="pill evpill" title="Sede da Copa do Mundo">🏆 ${esc(BOARD[S.cup.i].n)} ×${S.cup.n}</span>` : ""}<span class="pill">Rodada ${Math.max(1, Math.ceil((T().n || 1) / Math.max(1, S.players.filter(p => !p.out).length)))}</span></div>`;
 }
 function lastLines() {
   const L = S.log.slice(-2).filter(l => l.k !== "dice");
   return L.length ? `<div class="lastl">${L.map(l => `<div class="k-${l.k}">${esc(l.txt)}</div>`).join("")}</div>` : "";
 }
 function debtBox(my) {
-  return `<div class="debt"><b>Você está devendo ${fm(-my.money)}</b><span class="small">Venda propriedades ao banco (metade do valor) ou negocie para pagar. Se não der, declare falência.</span><div class="row cen"><button class="btn sm" data-a="tab" data-k="clubes">Vender propriedades</button><button class="btn sm red" data-a="bankrupt">${UI.bkAsk ? "Confirmar falência" : "Declarar falência"}</button></div></div>`;
+  return `<div class="debt"><b>Faltam ${fm(-my.money)}</b><span class="small">Você precisa vender alguma coisa para a vez continuar.</span><button class="btn gold big" data-a="dvopen">Escolher o que vender</button></div>`;
+}
+/* ---------- tela de dívida: escolhe o que vender, vê quanto falta e confirma uma vez só ---------- */
+const bankVal = i => Math.floor((S.own[i].inv || BOARD[i].price) / 2);
+function dvSuggest(need) { // a venda que paga a dívida perdendo menos; só desfaz estado completo se não tiver outro jeito
+  const all = myProps(MYPID), whole = i => BOARD[i].k === "club" && ownsG(MYPID, BOARD[i].g);
+  const best = L => { let m = new Map([[0, []]]); L.forEach(i => { const v = bankVal(i); [...m].forEach(([s, l]) => { if (s < need && (!m.has(s + v) || m.get(s + v).length > l.length + 1)) m.set(s + v, l.concat(i)); }); }); const ok = [...m.keys()].filter(s => s >= need).sort((a, b) => a - b); return ok.length ? m.get(ok[0]) : null; };
+  return best(all.filter(i => !whole(i))) || best(all) || all;
+}
+function debtOn() { const my = me(), th = T(); return !!(S && S.phase === "game" && my && !my.out && my.money < 0 && th && th.pid === MYPID && ["roll", "end"].includes(th.step)); }
+function debtModal() {
+  if (!debtOn()) { UI.dv = null; UI.dvHide = false; return ""; }
+  if (UI.dvHide) return "";
+  const my = me(), need = -my.money, L = myProps(MYPID).sort((a, b) => bankVal(a) - bankVal(b)), total = L.reduce((t, i) => t + bankVal(i), 0), th = T();
+  if (!UI.dv) UI.dv = dvSuggest(need); UI.dv = UI.dv.filter(i => L.includes(i));
+  const sum = UI.dv.reduce((t, i) => t + bankVal(i), 0), ok = sum >= need, n = UI.dv.length, can = total >= need, to = my.debtTo && my.debtTo !== "bank" ? pl(my.debtTo) : null, m = mateOf(MYPID);
+  const item = i => { const b = BOARD[i], o = S.own[i], on = UI.dv.includes(i), g = b.k === "club" ? GROUPS[b.g] : null, r = rentNow(i);
+    return `<button class="dvi ${on ? "on" : ""}" data-a="dvpick" data-i="${i}" aria-pressed="${on}" style="--g:${g ? g.color : b.k === "lit" ? LIT_COLOR : "#c9a7ff"}"><span class="dva">${hasArt(b) ? artOf(i, o.lvl) : ic(sqIcon(b), "sqi")}</span><span class="dvn"><b>${esc(b.n)}</b><small>${r != null ? "rende " + fm(r) + " de ingresso" : "patrocínio"}</small>${g && ownsG(MYPID, b.g) ? `<em>desfaz ${esc(g.name)} completo</em>` : ""}</span><span class="dvv num">+${fm(bankVal(i))}</span><i class="dvc">${on ? "✓" : ""}</i></button>`; };
+  return `<div class="modal dvm"><div class="mbox dvb" role="dialog" aria-label="Pagar a dívida">
+    <div class="dvh"><div><span class="small">${to ? `Você deve para ${esc(to.name)}` : "Você deve para o banco"}</span><h2>${can ? `Faltam ${fm(need)}` : `Nem vendendo tudo dá`}</h2></div>${dlEl(th.dl)}</div>
+    ${can ? `<p class="small">Toque no que quer vender. Já deixei marcada a venda em que você perde menos. O banco paga metade do que foi investido.</p>` : `<p class="small">Suas propriedades valem ${fm(total)} e a dívida é de ${fm(need)}. ${m && !m.out ? `Peça ajuda para ${esc(m.name)}, que pode mandar dinheiro. ` : ""}Sem isso, só resta a falência${to ? ` e tudo vai para ${esc(to.name)}` : ""}.</p>`}
+    ${L.length ? `<div class="dvl">${L.map(item).join("")}</div>` : ""}
+    <div class="dvf"><div class="dvbar" style="--p:${Math.min(100, sum / need * 100)}%"><i></i></div><div class="dvs"><span>Selecionado <b class="num">${fm(sum)}</b> de <b class="num">${fm(need)}</b></span><span class="${ok ? "ok" : "bad"}">${ok ? `Dívida paga, sobram ${fm(sum - need)}` : `Ainda faltam ${fm(need - sum)}`}</span></div>
+    ${can ? `<button class="btn gold big" data-a="dvsell" ${ok ? "" : "disabled"}>${ok ? `Vender ${n} e pagar a dívida` : "Marque mais uma propriedade"}</button>` : ""}
+    <div class="row cen"><button class="btn sm ghost" data-a="dvhide">Ver o tabuleiro</button>${S.settings.troca ? `<button class="btn sm ghost" data-a="dvtroca">Negociar com alguém</button>` : ""}<button class="btn sm ${UI.bkAsk ? "red" : "ghost"}" data-a="bankrupt">${UI.bkAsk ? "Desistir do jogo mesmo?" : "Declarar falência"}</button></div></div></div></div>`;
 }
 function cardHTML(c) {
   const v = c.kind === "var", card = c.card || {};
-  return `<div class="gcard ${v ? "var" : "mkt"}" style="${animDelay(c.t)}"><div class="gtop">${ic(v ? "var" : "bag")}<span>${v ? "Revisão do VAR" : "Mercado da Bola"}</span></div><h3>${esc(card.t)}</h3><p>${esc(card.d)}</p></div>`;
+  return `<div class="gcard ${v ? "var" : "mkt"}" style="${animDelay(c.t)}"><div class="gtop">${ic(v ? "var" : "bag")}<span>${v ? "Revisão do VAR" : "Mercado da Bola"}</span></div><h3>${esc(card.t)}</h3><p>${esc(card.d)}</p></div>${T().pid === MYPID ? `<button class="btn gold big cardgo" data-a="cardok">Continuar</button>` : `<div class="wait small">${esc(pl(T().pid).name)} está lendo a carta…</div>`}`;
 }
 function auctionHTML(a) {
   const b = BOARD[a.i], my = me(), can = my && !my.out;
-  const inc = [10, 50, 100].map(x => `<button class="btn sm" data-a="bid" data-v="${a.bid + x}" ${!can || my.money < a.bid + x ? "disabled" : ""}>+${x}</button>`).join("");
-  return `<div class="auc"><div class="kick2">🔨 Leilão</div><div class="aucrow">${deedMini(a.i, true)}<div class="col cen"><span class="small muted">Maior lance</span><b class="bid num">${a.bid ? fm(a.bid) : "—"}</b>${a.by ? tag(a.by, a.by === MYPID ? " (você)" : "") : `<span class="small muted">Sem lances ainda</span>`}<b class="clock num" data-dl="${a.dl}">–</b></div></div>${can ? `<div class="row cen">${inc}<input type="number" id="bidv" min="${a.bid + 1}" step="10" placeholder="Outro valor" class="bidin"><button class="btn sm gold" data-a="bidc">Dar lance</button></div>` : ""}</div>`;
+  const inc = [10, 50, 100].map(x => `<button class="btn sm" data-a="bid" data-v="${a.bid + x}" ${!can || my.money < a.bid + x ? "disabled" : ""}>+${fm(x).replace("R$ ", "")}</button>`).join("");
+  return `<div class="auc"><div class="kick2">🔨 Leilão</div><div class="aucrow">${deedMini(a.i, true)}<div class="col cen"><span class="small muted">Maior lance</span><b class="bid num">${a.bid ? fm(a.bid) : "—"}</b>${a.by ? tag(a.by, a.by === MYPID ? " (você)" : "") : `<span class="small muted">Sem lances ainda</span>`}<b class="clock num" data-dl="${a.dl}">–</b></div></div>${can ? `<div class="row cen">${inc}<input type="number" id="bidv" min="0" step="0.1" placeholder="Em milhões" class="bidin"><button class="btn sm gold" data-a="bidc">Dar lance</button></div>` : ""}</div>`;
 }
 function bigDeed(i) { // carta do clube com o estádio desenhado
   const b = BOARD[i], o = S.own[i], lvl = o ? o.lvl : 1;
@@ -612,11 +685,11 @@ function deedMini(i, small) {
   const top = b.k === "club" ? `<div class="dtop" style="--g:${GROUPS[b.g].color}">${crest(b)}<div><small>${esc(GROUPS[b.g].name)}</small><b>${esc(b.n)}</b></div></div>`
     : b.k === "lit" ? `<div class="dtop" style="--g:${LIT_COLOR}">${crest(b)}<div><small>Litoral · ${esc(b.city)}</small><b>${esc(b.n)}</b></div></div>`
     : `<div class="dtop dk-${b.k}">${ic(sqIcon(b), "dico")}<div><small>Patrocínio</small><b>${esc(b.n)}</b></div></div>`;
-  return `<button class="deedm ${small ? "sm" : ""}" data-a="sq" data-i="${i}">${top}<div class="drow"><span>Preço</span><b class="num">${fm(b.price)}</b></div><div class="drow"><span>Ingresso</span><b class="num">${b.k === "club" ? fm(clubRent(b, 1)) : b.k === "lit" ? fm(25) + " a " + fm(200) : "4× ou 10× os dados"}</b></div><span class="small muted">Ver detalhes</span></button>`;
+  return `<button class="deedm ${small ? "sm" : ""}" data-a="sq" data-i="${i}">${top}<div class="drow"><span>Preço</span><b class="num">${fm(b.price)}</b></div><div class="drow"><span>Ingresso</span><b class="num">${b.k === "club" ? fm(clubRent(b, 1)) : b.k === "lit" ? fm(LIT_RENT[0]) + " a " + fm(LIT_RENT[3]) : "4× ou 10× os dados"}</b></div><span class="small muted">Ver detalhes</span></button>`;
 }
 
 /* ---------- eventos animados (compra, obra, recompra, estado completo, volta) ---------- */
-const EV_MS = { pix: 1900, turn: 1400, buy: 2300, up: 2800, take: 2600, state: 2800, lap: 2000, ev: 3200 };
+const EV_MS = { demo: 3400, luz: 3200, cup: 3400, pix: 1900, turn: 1400, buy: 2300, up: 2800, take: 2600, state: 2800, lap: 2000, ev: 3200 };
 function queueEvents(prev) {
   const L = S.fxl || [];
   if (!prev || UI.fxRoom !== S.uid) { UI.fxRoom = S.uid; UI.fxSeen = L.length ? L[L.length - 1].id : 0; return; }
@@ -632,20 +705,24 @@ function pumpEvents() {
   if (!UI.ev && UI.evq.length) { UI.ev = Object.assign({ t0: t }, UI.evq.shift()); evSound(UI.ev); render(); }
 }
 setInterval(pumpEvents, 120);
-function evSound(e) { ({ buy: SFX.cash, up: SFX.build, take: SFX.take, state: SFX.goal, lap: SFX.cash, turn: () => e.pid === MYPID && SFX.turn() }[e.k] || (() => { }))(); }
+function evSound(e) { ({ demo: SFX.take, luz: SFX.take, cup: SFX.goal, buy: SFX.cash, up: SFX.build, take: SFX.take, state: SFX.goal, lap: SFX.cash, turn: () => e.pid === MYPID && SFX.turn() }[e.k] || (() => { }))(); }
 function eventHTML() {
   const e = UI.ev; if (!e || !S) return ""; const d = `animation-delay:${-(Date.now() - e.t0)}ms;--dur:${EV_MS[e.k]}ms`;
   const b = e.i != null ? BOARD[e.i] : null, who = e.pid ? pl(e.pid) : null;
   let h = "";
   if (e.k === "turn") h = `<div class="evbig" style="--c:${who.color}"><span class="evav">${AV(who)}</span><b>${e.pid === MYPID ? "Sua vez!" : "Vez de " + esc(who.name)}</b></div>`;
-  if (e.k === "buy") h = `<span class="evk">${e.auc ? "🔨 Arrematou!" : "Comprou!"}</span>${hasArt(b) ? `<div class="evart pop">${artOf(e.i, 1)}</div>` : `<div class="evico">${ic(sqIcon(b))}</div>`}<b class="evt1">${hasArt(b) ? crest(b) : ""} ${esc(b.n)}</b>${tag(e.pid)}`;
+  if (e.k === "buy") h = `<span class="evk">${e.auc ? "🔨 Arrematou!" : "Comprou!"}</span>${hasArt(b) ? `<div class="evart pop">${artOf(e.i, e.lvl || 1)}</div>` : `<div class="evico">${ic(sqIcon(b))}</div>`}<b class="evt1">${hasArt(b) ? crest(b) : ""} ${esc(b.n)}</b>${tag(e.pid)}`;
   if (e.k === "up") h = `<span class="evk">🏗️ Obra concluída!</span><div class="evart rise">${artOf(e.i, e.lvl)}</div><b class="evt1">${esc(stName(e.i, e.lvl))}</b><span class="lvline">${[1, 2, 3, 4].map(l => `<i class="${l <= e.lvl ? "on" : ""}"></i>`).join("")}<em>Nível ${e.lvl} de 4</em></span><span class="evt2">${esc(b.n)} · ${e.lvl === 4 ? "🔒 ninguém recompra mais" : "ingresso " + fm(clubRent(b, e.lvl, ownsG(e.pid, b.g)))}</span>`;
   if (e.k === "take") h = `<span class="evk hot">🔁 Recompra!</span>${hasArt(b) ? `<div class="evart shake">${artOf(e.i, S.own[e.i] ? S.own[e.i].lvl : 1)}</div>` : `<div class="evico">${ic(sqIcon(b))}</div>`}<b class="evt1">${hasArt(b) ? crest(b) : ""} ${esc(b.n)}</b><div class="row cen">${tag(e.from)}<span class="evarrow">➜</span>${tag(e.pid)}</div><span class="evt2 num">${fm(e.amt)}</span>`;
   if (e.k === "state") { const g = GROUPS[e.g]; h = `<span class="evk gold">⭐ Estado completo!</span><b class="evt1 st" style="--g:${g.color}">${esc(g.name)}</b><div class="row cen">${gIdx(g.id).map(i => crest(BOARD[i], "lg")).join("")}</div><span class="evt2">Ingresso em dobro em todos os clubes · ${tag(e.pid)}</span>`; }
+  if (e.k === "cup") h = `<span class="evk gold">🏆 Copa do Mundo</span><div class="evart pop">${artOf(e.i, S.own[e.i] ? S.own[e.i].lvl : 1)}</div><b class="evt1">${crest(b)} ${esc(b.n)} é a sede</b><span class="evt2">Ingresso ×${e.n} · ${tag(e.pid)}</span>`;
+  if (e.k === "demo") h = `<span class="evk hot">🏗️ Estádio interditado!</span><div class="evart demole"><span class="d1">${artOf(e.i, e.lvl + 1)}</span><span class="d2">${artOf(e.i, e.lvl)}</span><i class="po"></i><i class="po p2"></i><i class="po p3"></i></div><b class="evt1">${crest(b)} ${esc(b.n)}</b><span class="evt2">Caiu para ${esc(stName(e.i, e.lvl))} · ${tag(e.pid)}</span>`;
+  if (e.k === "luz") h = `<span class="evk hot">⚡ Apagão!</span><div class="evart apaga2">${artOf(e.i, e.lvl)}</div><b class="evt1">${crest(b)} ${esc(b.n)}</b><span class="evt2">${LUZ_N} rodadas sem cobrar ingresso · ${tag(e.pid)}</span>`;
   if (e.k === "ev") h = `<span class="evk gold">📣 Evento da rodada</span><b class="evt1">${esc(e.n)}</b><span class="evt2">${esc(e.d)}</span>`;
   if (e.k === "pix") h = `<span class="evk">🤝 Dinheiro para a dupla</span><b class="evt1 money num">${fm(e.amt)}</b><div class="row cen">${tag(e.pid)}<span class="evarrow">➜</span>${tag(e.to)}</div>`;
+  if (e.k === "paid") h = `<span class="evk">✅ Dívida paga</span><b class="evt1">${esc(pl(e.pid).name)} está em dia</b><span class="evt2">Segue o jogo</span>`;
   if (e.k === "lap") h = `<span class="evk">🏁 Volta completa!</span><b class="evt1 money num">+${fm(LAP_BONUS)}</b><span class="evt2">${tag(e.pid)} ${e.n}ª volta</span>`;
-  return `<div class="evt k-${e.k}" style="${d}"><div class="evbox" style="${d}">${h}</div>${["buy", "up", "state", "take"].includes(e.k) ? `<div class="burst" style="${d}">${Array.from({ length: 14 }, (_, k) => `<i style="--r:${k * 360 / 14}deg"></i>`).join("")}</div>` : ""}</div>`;
+  return `<div class="evt k-${e.k}" style="${d}"><div class="evbox" style="${d}">${h}</div>${["buy", "up", "state", "take", "cup"].includes(e.k) ? `<div class="burst" style="${d}">${Array.from({ length: 14 }, (_, k) => `<i style="--r:${k * 360 / 14}deg"></i>`).join("")}</div>` : ""}</div>`;
 }
 
 /* ---------- pênaltis (tela cheia) ---------- */
@@ -706,7 +783,7 @@ function clubsPanel(pid) {
 }
 function pixBox() { // mandar dinheiro para o parceiro
   const my = me(), m = mateOf(MYPID); if (!my || !m || my.out || m.out || S.phase !== "game") return "";
-  return `<div class="pixb"><span class="small">${ic("handshake")} Mandar dinheiro para ${tag(m.pid)}<b class="num ${m.money < 0 ? "bad" : ""}">${fm(m.money)}</b></span><div class="row">${[50, 100, 200].map(v => `<button class="btn sm" data-a="pix" data-v="${v}" ${my.money < v ? "disabled" : ""}>${fm(v)}</button>`).join("")}<input type="number" id="pixv" min="1" step="10" class="bidin" placeholder="Outro valor" aria-label="Valor para o parceiro"><button class="btn sm gold" data-a="pixc">Mandar</button></div></div>`;
+  return `<div class="pixb"><span class="small">${ic("handshake")} Mandar dinheiro para ${tag(m.pid)}<b class="num ${m.money < 0 ? "bad" : ""}">${fm(m.money)}</b></span><div class="row">${[50, 100, 200].map(v => `<button class="btn sm" data-a="pix" data-v="${v}" ${my.money < v ? "disabled" : ""}>${fm(v)}</button>`).join("")}<input type="number" id="pixv" min="0" step="0.1" class="bidin" placeholder="Em milhões" aria-label="Valor para o parceiro, em milhões"><button class="btn sm gold" data-a="pixc">Mandar</button></div></div>`;
 }
 function clubActs(i, mine) {
   const my = me(); if (!mine || S.phase !== "game" || !my || my.out) return "";
@@ -734,8 +811,8 @@ function tradePanel() {
     const tradeable = pid => myProps(pid);
     const pick = (pid, key) => tradeable(pid).map(i => `<button class="pk2 ${tr[key].includes(i) ? "on" : ""}" data-a="trpick" data-k="${key}" data-i="${i}">${hasArt(BOARD[i]) ? crest(BOARD[i], "xs") : ic(sqIcon(BOARD[i]), "sqi")}<span>${esc(BOARD[i].n)}</span>${BOARD[i].k === "club" ? `<em>nível ${S.own[i].lvl}</em>` : ""}</button>`).join("") || `<span class="small muted">Nada para negociar</span>`;
     form = `<div class="tform"><div class="row"><b>Proposta para</b> ${tag(tr.to)}<span class="spacer"></span><button class="btn sm ghost" data-a="trclose">Fechar</button></div>
-      <div class="grid2"><div class="col"><small class="muted">Você dá</small><div class="picks">${pick(MYPID, "give")}</div><label class="f">Dinheiro que você dá<input type="number" id="trgm" min="0" max="${Math.max(0, my.money)}" step="10" value="${tr.gm || ""}" placeholder="R$ 0"></label></div>
-      <div class="col"><small class="muted">${esc(them.name)} dá</small><div class="picks">${pick(tr.to, "get")}</div><label class="f">Dinheiro que ${esc(them.name)} dá<input type="number" id="trtm" min="0" max="${Math.max(0, them.money)}" step="10" value="${tr.tm || ""}" placeholder="R$ 0"></label></div></div>
+      <div class="grid2"><div class="col"><small class="muted">Você dá</small><div class="picks">${pick(MYPID, "give")}</div><label class="f">Dinheiro que você dá (em milhões)<input type="number" id="trgm" min="0" max="${Math.max(0, my.money) / 100}" step="0.1" value="${tr.gm ? tr.gm / 100 : ""}" placeholder="0"></label></div>
+      <div class="col"><small class="muted">${esc(them.name)} dá</small><div class="picks">${pick(tr.to, "get")}</div><label class="f">Dinheiro que ${esc(them.name)} dá (em milhões)<input type="number" id="trtm" min="0" max="${Math.max(0, them.money) / 100}" step="0.1" value="${tr.tm ? tr.tm / 100 : ""}" placeholder="0"></label></div></div>
       <span class="small muted">O estádio vai junto com o clube. Os clubes marcados também acendem no tabuleiro.</span>
       <button class="btn gold" data-a="trsend">Enviar proposta</button></div>`;
   }
@@ -764,14 +841,14 @@ function deedModal() {
       <table class="rtab lv"><tr class="th"><td>Nível</td><td>Para construir</td><td>Ingresso${full ? " (estado completo ×2)" : ""}</td></tr>
       ${[1, 2, 3, 4].map(l => `<tr class="${cur === l ? "on" : ""}"><td><span class="ms">${artOf(i, l)}</span>${esc(stName(i, l))}${l === 4 ? " 🔒" : ""}</td><td class="num">${l === 1 ? fm(b.price) : "+" + fm(upCostC(i, l))}</td><td class="num">${fm(clubRent(b, l, full))}</td></tr>`).join("")}</table>
       <div class="dfoot">${o ? (o.lvl >= 4 ? `<span>🔒 ${esc(b.st)}: <b>ninguém pode recomprar</b></span>` : `<span>Recompra agora <b class="num">${fm(takeCostC(i))}</b></span>`) : `<span>Preço <b class="num">${fm(b.price)}</b></span>`}<span>Investido <b class="num">${fm(o ? o.inv || b.price : 0)}</b></span></div>
-      <p class="small muted">Para subir de nível, o dono precisa cair de novo aqui. Quem cair na casa de outro paga o ingresso e pode recomprar por 1,5× o valor investido (menos no último nível, o ${esc(b.st)}). Completar ${esc(g.name)} dobra o ingresso de todos os clubes do estado.</p></div>`;
+      <p class="small muted">O nível 2 está liberado desde o começo, o 3 na 2ª volta e o 4 na 3ª. Depois da compra, o dono precisa cair de novo aqui para subir. Quem cair na casa de outro paga o ingresso e pode recomprar por 1,5× o valor investido (menos no último nível, o ${esc(b.st)}). Completar ${esc(g.name)} dobra o ingresso de todos os clubes do estado.</p></div>`;
   } else if (b.k === "lit") {
     body = `<div class="deed lit" style="--g:${LIT_COLOR}"><div class="dhead">${crest(b, "lg")}<div><small>Litoral · ${esc(b.city)} · ${esc(b.st)}</small><h2>${esc(b.n)}</h2></div></div><div class="dart">${beach(b.a, b.b)}</div><table class="rtab">${LIT_RENT.map((r, k) => `<tr class="${o && LITS.filter(j => ownerOf(j) === o.pid).length === k + 1 ? "on" : ""}"><td>Com ${k + 1} ${plural(k + 1, "clube", "clubes")} do Litoral</td><td class="num">${fm(r)}</td></tr>`).join("")}</table>
       <div class="dfoot"><span>Preço <b class="num">${fm(b.price)}</b></span><span>🔒 Não pode ser recomprado</span></div><p class="small muted">Os clubes do Litoral não têm obra e não podem ser recomprados: o ingresso sobe conforme quantos deles o dono tem. Quem tiver os 4 (Santos, Sport, Vitória e Ceará) vence na hora.</p></div>`;
   } else if (b.k === "util") {
     body = `<div class="deed util"><div class="dhead">${ic(sqIcon(b), "dico")}<div><small>Patrocínio</small><h2>${esc(b.n)}</h2></div></div><table class="rtab"><tr><td>Com 1 patrocínio</td><td>4× os dados</td></tr><tr><td>Com os 2 patrocínios</td><td>10× os dados</td></tr></table><div class="dfoot"><span>Preço <b class="num">${fm(b.price)}</b></span>${o ? `<span>Recompra <b class="num">${fm(takeCostC(i))}</b></span>` : ""}</div></div>`;
   } else {
-    const txt = { go: `Toda volta completa vale ${fm(LAP_BONUS)} de bônus.`, var: "Puxe uma carta do VAR: pode ser pênalti a favor, gol anulado, cartão vermelho ou até uma disputa de pênaltis contra outro jogador.", mkt: "Puxe uma carta do Mercado da Bola: prêmios, despesas e bilheteria.", tax: `Pague ${fm(b.amt || 0)}.${S && S.settings.bicho ? " O dinheiro vai para o bicho da Concentração." : ""}`, jail: "Quem cai aqui só está visitando. Quem é expulso fica suspenso: para sair, tire uma dupla, pague R$ 50 ou use o efeito suspensivo. Na 3ª tentativa, paga e sai.", park: S && S.settings.bicho ? `Quem cair aqui leva o bicho acumulado com impostos e multas: ${fm(S.pot || 0)}.` : "Descanso: nada acontece.", gojail: "Cartão vermelho! Vá direto para o STJD, sem passar pela Largada." }[b.k];
+    const txt = { go: `Toda volta completa vale ${fm(LAP_BONUS)} de bônus.`, var: "Puxe uma carta do VAR: pode ser pênalti a favor, gol anulado, cartão vermelho ou até uma disputa de pênaltis contra outro jogador.", mkt: "Puxe uma carta do Mercado da Bola: prêmios, despesas e bilheteria.", tax: `Pague ${fm(b.amt || 0)}.${S && S.settings.bicho ? " O dinheiro vai para o bicho, que fica com quem cair na Viagem." : ""}`, jail: "Quem cai aqui só está visitando. Quem é expulso fica suspenso: para sair, tire uma dupla, pague R$ 500 mil ou use o efeito suspensivo. Na 3ª tentativa, paga e sai.", copa: `Escolha um clube seu para sediar a Copa. O ingresso dele fica multiplicado até a próxima Copa, e o multiplicador dobra a cada vez, seja de quem for a sede. A próxima vale ×${S ? cupNx() : 2}.`, park: `Quem cair aqui pode viajar na próxima jogada: paga ${fm(FLY_FEE)} e escolhe qualquer casa do tabuleiro.${S && S.settings.bicho ? ` E ainda leva o bicho acumulado com impostos e multas: ${fm(S.pot || 0)}.` : ""}`, gojail: "Cartão vermelho! Vá direto para o STJD, sem passar pela Largada." }[b.k];
     body = `<div class="deed misc"><div class="dhead">${ic(sqIcon(b), "dico")}<div><h2>${esc(b.n)}</h2></div></div><p>${txt}</p></div>`;
   }
   const own = o ? `<div class="row"><span class="small muted">Dono:</span>${tag(o.pid)}${b.k === "club" ? `<span class="pill">${esc(stName(i, o.lvl))}</span>` : ""}</div>` : isBuy(i) ? `<div class="row"><span class="pill">Sem dono</span></div>` : "";
@@ -786,7 +863,7 @@ function render() {
   const key = S ? S.phase : "home"; const changed = key !== render.key, sy = changed ? 0 : window.scrollY; render.key = key;
   const ch = document.querySelector(".chat .msgs"), atBottom = !ch || ch.scrollHeight - ch.scrollTop - ch.clientHeight < 40;
   const tl = document.getElementById("toks"); if (tl) tl.remove();
-  setApp(topBar() + `<main class="wrap ${changed ? "enter" : ""} ${S && S.phase === "game" ? "gamew" : ""}">${window.tipBar ? tipBar() : ""}${S ? room() : homeView()}</main>` + (UI.rules ? rulesModal() : "") + (S && S.phase === "game" ? deedModal() + penModal() : "") + (UI.qr ? qrModal() : ""));
+  setApp(topBar() + `<main class="wrap ${changed ? "enter" : ""} ${S && S.phase === "game" ? "gamew" : ""}">${window.tipBar ? tipBar() : ""}${S ? room() : homeView()}</main>` + (UI.rules ? rulesModal() : "") + (S && S.phase === "game" ? debtModal() + deedModal() + penModal() : "") + (UI.qr ? qrModal() : ""));
   if (UI.qr) drawQR();
   if (keep) { const el = document.getElementById(keep.id); if (el) { if (keep.v != null && el.value !== keep.v && el.type !== "number") el.value = keep.v; el.focus(); if (keep.s != null && el.setSelectionRange) try { el.setSelectionRange(keep.s, keep.s); } catch (e) { } } }
   window.scrollTo(0, sy);
@@ -833,7 +910,7 @@ const RING = [10, 7]; // colunas e linhas do anel de casas da página inicial
 function homeRing() {
   const [C, L] = RING, pos = []; for (let c = 1; c <= C; c++) pos.push([1, c]); for (let r = 2; r <= L; r++) pos.push([r, C]); for (let c = C - 1; c >= 1; c--) pos.push([L, c]); for (let r = L - 1; r > 1; r--) pos.push([r, 1]);
   const T = BOARD.filter(b => b.k === "club" || b.k === "lit");
-  return pos.map(([r, c], i) => { const b = T[i % T.length], col = b.k === "lit" ? "#22b8cf" : GROUPS[b.g].color; return `<div class="hq ${r === 1 ? "t" : r === L ? "b" : c === 1 ? "l" : "r"} c${c}" style="grid-row:${r};grid-column:${c};--g:${col}">${crest(b, "sm")}<span>${esc(b.n)}</span></div>`; }).join("");
+  return pos.map(([r, c], i) => { const b = T[i % T.length], col = b.k === "lit" ? LIT_COLOR : GROUPS[b.g].color; return `<div class="hq ${r === 1 ? "t" : r === L ? "b" : c === 1 ? "l" : "r"} c${c}" style="grid-row:${r};grid-column:${c};--g:${col}">${crest(b, "sm")}<span>${esc(b.n)}</span></div>`; }).join("");
 }
 function homeView() {
   if (UI.invite && !NET.code) return inviteView();
@@ -848,7 +925,7 @@ function homeView() {
     <div class="win w3">${ic("build")}<b>3 estados</b><span>Complete três estados inteiros, como o monopólio do jogo original.</span></div>
     <div class="win w4">${ic("clock")}<b>Por tempo</b><span>Se ninguém fechar antes, quando o tempo acaba vence quem tem mais dinheiro (ou maior patrimônio).</span></div></div>
   <div class="sec"><h2>Do campinho ao estádio do clube</h2></div>
-  <div class="levels">${[1, 2, 3, 4].map(l => `<div class="lvc l${l}"><div class="lvart">${stadium(l, ["#c8102e", "#006437", "#0d80bf", "#006437"][l - 1], ["#151515", "#ffffff", "#151515", "#ffffff"][l - 1], "", l === 4 ? "r" : "")}</div><span class="kick">Nível ${l}</span><b>${l === 4 ? "Estádio do clube" : LEVELS[l]}</b><span>${["Quem compra o clube começa aqui.", "Caiu de novo na sua casa? Sobe um nível.", "O ingresso fica bem mais caro.", "O estádio de verdade do clube (Allianz Parque, Maracanã, Mineirão...). Ninguém consegue mais recomprar."][l - 1]}</span></div>`).join("")}</div>
+  <div class="levels">${[1, 2, 3, 4].map(l => `<div class="lvc l${l}"><div class="lvart">${stadium(l, ["#c8102e", "#006437", "#0d80bf", "#006437"][l - 1], ["#151515", "#ffffff", "#151515", "#ffffff"][l - 1], "", l === 4 ? "r" : "")}</div><span class="kick">Nível ${l}</span><b>${l === 4 ? "Estádio do clube" : LEVELS[l]}</b><span>${["O mais barato para comprar.", "Dá para escolher já na compra, desde a 1ª volta.", "Liberado a partir da 2ª volta.", "A partir da 3ª volta, caindo de novo na sua casa. O estádio de verdade do clube (Allianz Parque, Maracanã, Mineirão...). Ninguém consegue mais recomprar."][l - 1]}</span></div>`).join("")}</div>
   <div class="sec"><h2>O que muda do tabuleiro de sempre</h2></div>
   <div class="feats">
     <div>${ic("var")}<b>VAR</b><span>Cartas de sorte e revés: pênalti a favor, gol anulado, cartão vermelho.</span></div>
@@ -856,12 +933,13 @@ function homeView() {
     <div>${ico("predio")}<b>Leilão ao vivo</b><span>Ninguém quis comprar? A sala inteira dá lance na hora.</span></div>
     <div>${ico("setas")}<b>Recompra</b><span>Caiu no clube de alguém? Paga o ingresso e pode tomar o clube pagando 1,5× o que foi investido (menos os do Litoral).</span></div>
     <div>${ic("gavel")}<b>STJD</b><span>Expulso? Fica suspenso até tirar uma dupla, pagar a multa ou usar o efeito suspensivo.</span></div>
-    <div>${ico("moeda")}<b>Bicho da Concentração</b><span>Impostos e multas se acumulam. Quem cair na Concentração leva tudo.</span></div>
+    <div>${ico("moeda")}<b>Viagem</b><span>Caiu no aeroporto? Na próxima jogada você paga a passagem de ${fm(FLY_FEE)} e escolhe para qual casa voar.</span></div>
+    <div>${ico("estrela")}<b>Copa do Mundo</b><span>Caiu na Copa? Escolha a sede. O ingresso dobra a cada nova Copa, seja de quem for.</span></div>
     <div>${ico("bandeira")}<b>Bônus de volta</b><span>Toda volta completa no tabuleiro rende ${fm(LAP_BONUS)}.</span></div>
     <div>${ico("estrela")}<b>Estado completo</b><span>Fechou um estado? O ingresso de todos os clubes dele dobra.</span></div>
     <div>${ic("swap")}<b>Negociações (opcional)</b><span>Se a sala ligar, dá para trocar clubes e dinheiro. Troca que dá a vitória na hora não vale.</span></div></div>
 <div class="sec"><h2>Os 8 estados e o Litoral</h2></div>
-  <div class="states">${GROUPS.filter(g => gIdx(g.id).length).map(g => `<div class="st2" style="--g:${g.color}"><b>${esc(g.name)}</b><div>${gIdx(g.id).map(i => `<span>${crest(BOARD[i], "xs")}${esc(BOARD[i].n)}</span>`).join("")}</div></div>`).join("")}<div class="st2 lit2" style="--g:#22b8cf"><b>Litoral</b><div>${BOARD.map((b, i) => b.k === "lit" ? i : -1).filter(i => i >= 0).map(i => `<span>${crest(BOARD[i], "xs")}${esc(BOARD[i].n)}</span>`).join("")}</div><small>Os 4 juntos dão a vitória na hora.</small></div></div>`;
+  <div class="states">${GROUPS.filter(g => gIdx(g.id).length).map(g => `<div class="st2" style="--g:${g.color}"><b>${esc(g.name)}</b><div>${gIdx(g.id).map(i => `<span>${crest(BOARD[i], "xs")}${esc(BOARD[i].n)}</span>`).join("")}</div></div>`).join("")}<div class="st2 lit2" style="--g:${LIT_COLOR}"><b>Litoral</b><div>${BOARD.map((b, i) => b.k === "lit" ? i : -1).filter(i => i >= 0).map(i => `<span>${crest(BOARD[i], "xs")}${esc(BOARD[i].n)}</span>`).join("")}</div><small>Os 4 juntos dão a vitória na hora.</small></div></div>`;
 }
 function miniBoard() {
   const cells = BOARD.map((b, i) => { const [r, c] = rc(i); return `<i class="mb k-${b.k}" style="grid-row:${r};grid-column:${c};${b.k === "club" ? `--g:${GROUPS[b.g].color}` : ""}"></i>`; }).join("");
@@ -877,12 +955,13 @@ function lobbyView() {
       <div class="grid2">
         <label class="f">Jeito de jogar${seg("duo", st.duo || 0, [[0, "Cada um por si"], [1, "Duplas"]], dis)}<small class="hint">Duplas: a partir de 4 jogadores, em número par</small></label>
         <label class="f">Tabuleiro${seg("tab", st.tab || 0, [[0, "Automático"], [40, "40 casas"], [52, "52 casas"]], dis)}<small class="hint">Automático: 52 casas a partir de 9 jogadores</small></label>
-        <label class="f">Dinheiro inicial${seg("cash", st.cash, [[1500, fm(1500)], [2000, fm(2000)], [2500, fm(2500)]], dis)}</label>
+        <label class="f">Dinheiro inicial${seg("cash", st.cash, [[2000, fm(2000)], [2500, fm(2500)], [3500, fm(3500)]], dis)}</label>
         <label class="f">Vitória na hora (Litoral, linha ou 3 estados)${seg("inst", st.inst, [[1, "Sim"], [0, "Não"]], dis)}</label>
         <label class="f">Duração da partida${seg("mins", st.mins, [[30, "30 min"], [45, "45 min"], [60, "1 h"], [90, "1h30"], [120, "2 h"], [0, "Sem limite"]], dis)}</label>
         ${st.mins ? `<label class="f">Quando o tempo acabar, vence quem tem${seg("crit", st.crit, [["dinheiro", "Mais dinheiro"], ["patrimonio", "Maior patrimônio"]], dis)}</label>` : ""}
         <label class="f">Tempo por jogada${seg("tTurn", st.tTurn, [[30, "30s"], [60, "60s"], [90, "90s"], [0, "Livre"]], dis)}</label>
-        <label class="f">Bicho na Concentração${seg("bicho", st.bicho, [[1, "Sim"], [0, "Não"]], dis)}</label>
+        <label class="f">Bicho acumulado (leva quem cair na Viagem)${seg("bicho", st.bicho, [[1, "Sim"], [0, "Não"]], dis)}</label>
+        <label class="f">Teto da Copa do Mundo${seg("cupmax", st.cupmax, [[8, "×8"], [16, "×16"], [0, "Sem teto"]], dis)}<span class="small muted">A cada Copa o multiplicador da sede dobra.</span></label>
         <label class="f">Leilão quando ninguém compra${seg("leilao", st.leilao, [[1, "Sim"], [0, "Não"]], dis)}</label>
         <label class="f">Eventos de rodada${seg("ev", st.ev == null ? 1 : st.ev, [[1, "Sim"], [0, "Não"]], dis)}<span class="small muted">Clássico, Data FIFA, temporal... mudam o ingresso até a rodada seguinte.</span></label>
         <label class="f">Negociações entre jogadores${seg("troca", st.troca, [[0, "Não"], [1, "Sim"]], dis)}<span class="small muted">Se ligar, troca que daria a vitória na hora não vale.</span></label>
@@ -915,12 +994,15 @@ function rulesModal() {
   return `<div class="modal" data-a="rulesclose"><div class="mbox rules" data-stop="1"><button class="btn sm ghost mx" data-a="rulesclose">${ic("x")}</button><span class="kick">Regras</span><h2>Brasileirão Imobiliário</h2>
     <h4>Na sua vez</h4><p>Role os dados e ande. Tirou dupla? Joga de novo (três duplas seguidas é expulsão). Toda volta completa no tabuleiro vale <b>${fm(LAP_BONUS)}</b> de bônus.</p>
     <h4>Comprar</h4><p>Caiu num clube, estádio ou patrocínio sem dono? Pode comprar. Se não quiser, vai a leilão para a sala toda. Cada clube tem o seu preço, e os clubes grandes (★) cobram 25% a mais de ingresso.</p>
-    <h4>Construir</h4><p>Todo clube comprado começa no <b>Campinho</b>. Para subir de nível você precisa <b>cair de novo na sua casa</b>: Campinho → Estádio de Bairro → Estádio → <b>o estádio de verdade do clube</b> (Allianz Parque, Maracanã, Arena MRV...). Cada nível aumenta muito o ingresso.</p>
+    <h4>Construir</h4><p>Na compra você já escolhe o nível do estádio. Na <b>1ª volta</b> dá para ir até o 2, na <b>2ª</b> até o 3 e, <b>da 3ª em diante</b>, até o 4. Caiu de novo na sua casa? Pode subir quantos níveis já estiverem liberados. O nível 4 só sai assim, nunca direto na compra: Campinho → Estádio de Bairro → Estádio → <b>o estádio de verdade do clube</b> (Allianz Parque, Maracanã, Arena MRV...). Cada nível aumenta muito o ingresso.</p>
     <h4>Recompra</h4><p>Caiu no clube de outro jogador? Paga o ingresso e, se quiser, pode <b>recomprar</b> o clube pagando 1,5× tudo o que foi investido nele. O dinheiro vai para o dono e o estádio continua no mesmo nível. No último nível ninguém recompra mais, e os 4 clubes do Litoral também não podem ser recomprados. Depois da sua jogada, a vez passa sozinha.</p>
     <h4>Estado completo</h4><p>Quem tiver todos os clubes de um estado cobra o <b>dobro de ingresso</b> em todos eles.</p>
     <h4>Litoral e patrocínios</h4><p>Os 4 clubes do Litoral (Santos, Sport, Vitória e Ceará) não têm obra: o ingresso sobe conforme quantos deles o dono tem. Os patrocínios cobram 4× os dados (ou 10× com os dois).</p>
     <h4>VAR e Mercado da Bola</h4><p>Cartas de sorte e revés. A carta <b>Disputa de pênaltis</b> te deixa escolher um adversário: cada um bate 3 pênaltis, escolhendo o canto em segredo, e quem vencer leva o dinheiro do outro.</p>
-    <h4>STJD</h4><p>Cair em "Expulso!" ou tirar cartão vermelho manda você para o STJD. Para sair: tirar uma dupla, pagar R$ 50 ou usar o efeito suspensivo. Na terceira tentativa, você paga e sai.</p>
+    <h4>Viagem</h4><p>Quem cai no aeroporto pode pagar a passagem de ${fm(FLY_FEE)} na próxima jogada e voar para qualquer casa do tabuleiro (menos "Expulso!"). Se passar pela Largada, ganha o bônus da volta. Se preferir, pode rolar os dados normalmente.</p>
+    <h4>Copa do Mundo</h4><p>Quem cai na casa da Copa escolhe um clube seu para ser a sede. A primeira Copa vale 2×, a segunda 4×, a terceira 8× e a quarta 16×, seja de quem for a sede. Na sala dá para escolher outro teto ou jogar sem teto. O multiplicador vale só para a sede atual, até a próxima Copa. Uma carta também leva você direto até lá.</p>
+    <h4>Cartas de ataque</h4><p><b>Estádio interditado</b> tira um nível de um estádio adversário, até do nível 4. Depois disso, ele pode ser recomprado. <b>Apagão</b> corta a luz: o estádio não cobra ingresso por ${LUZ_N} rodadas.</p>
+    <h4>STJD</h4><p>Cair em "Expulso!" ou tirar cartão vermelho manda você para o STJD. Para sair: tirar uma dupla, pagar R$ 500 mil ou usar o efeito suspensivo. Na terceira tentativa, você paga e sai.</p>
     <h4>Dinheiro apertado</h4><p>Você pode vender propriedades para o banco por metade do que foi investido, ou negociar com os outros (se a sala ligou as negociações). Se a dívida não fechar, é falência: tudo vai para quem você devia.</p>
     <h4>Duplas (opcional)</h4><p>De 4 a 16 jogadores, em número par. Cada um tem o seu dinheiro e os seus clubes, mas <b>estados, Litoral, patrocínios e linhas contam somando os dois</b>. Parceiro não paga ingresso para parceiro e, quando cai no clube dele, pode pagar a obra. Dá para mandar dinheiro um para o outro na aba Clubes. No fim do tempo, vale a soma da dupla, e ela só cai quando os dois falirem.</p>
     <h4>Como ganhar</h4><p>Vence na hora quem fechar <b>os 4 clubes do Litoral</b>, <b>uma linha inteira</b> do tabuleiro ou <b>3 estados</b>. Se ninguém fechar até o fim do tempo, vence quem tiver mais dinheiro (ou maior patrimônio, se o anfitrião escolher). E quem sobrar sozinho, com todo mundo falido, também ganha.</p></div></div>`;
@@ -980,7 +1062,7 @@ function effects(prev) {
   if (th && th.step === "pen" && (!pt || pt.step !== "pen")) SFX.whistle();
   if (th && th.pen && th.pen.showT && (!pt || !pt.pen || pt.pen.showT !== th.pen.showT)) { const k = th.pen.kicks[th.pen.kicks.length - 1]; setTimeout(() => k.g ? SFX.goal() : SFX.bad(), 450); }
   S.players.forEach(p => { const q = prev.players.find(x => x.pid === p.pid); if (q && q.money !== p.money) { UI.floats.push({ pid: p.pid, v: p.money - q.money, t: Date.now() }); if (p.pid === MYPID) (p.money > q.money ? SFX.cash : SFX.pay)(); } });
-  (S.fxl || []).filter(f => f.id > (prev.fxN || 0) && ["buy", "take", "up"].includes(f.k)).forEach(f => { const el = document.querySelector(`.sq[data-i="${f.i}"]`); if (el) el.classList.add("bought"); });
+  (S.fxl || []).filter(f => f.id > (prev.fxN || 0) && ["buy", "take", "up"].includes(f.k)).forEach(f => { const el = document.querySelector(`.casa[data-i="${f.i}"]`); if (el) el.classList.add("bought"); });
   floats();
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = "Brasileirão Imobiliário"; });
@@ -1019,20 +1101,33 @@ document.addEventListener("click", e => {
     case "start": return act({ t: "start" });
     case "again": return act({ t: "again" });
     case "chat": { const i = $("#chatin"); if (i && i.value.trim()) { act({ t: "chat", txt: i.value }); i.value = ""; } return; }
-    case "roll": case "jailpay": case "jailcard": case "buy": case "pass": case "end": return act({ t: a });
+    case "cardok": case "roll": case "jailpay": case "jailcard": case "pass": case "end": return act({ t: a });
+    case "buy": case "upgrade": UI.lv = null; return act({ t: a, lvl: +el.dataset.v || 1 });
+    case "lv": UI.lv = { n: k, v: +el.dataset.v }; return r();
+    case "flyon": UI.fly = 1; UI.dest = null; return r();
+    case "flyoff": UI.fly = 0; UI.dest = null; return r();
+    case "dest": UI.dest = +el.dataset.i; return r();
+    case "flygo": { const i = UI.dest; UI.fly = 0; UI.dest = null; return act({ t: "fly", i }); }
+    case "hitgo": { const i = UI.dest; UI.dest = null; return act({ t: "hit", i }); }
+    case "cupgo": { const i = UI.dest; UI.dest = null; return act({ t: "cup", i }); }
     case "bankrupt": if (!UI.bkAsk) { UI.bkAsk = true; return r(); } UI.bkAsk = false; return act({ t: "bankrupt" });
     case "penpick": return act({ t: "penpick", pid: k });
     case "pen": return act({ t: "pen", v: +el.dataset.v });
     case "bid": return act({ t: "bid", v: +el.dataset.v });
     case "pix": return act({ t: "pix", v: +el.dataset.v });
-    case "pixc": { const f = $("#pixv"), v = Math.floor(+(f && f.value)); if (!(v > 0) || v > me().money) { toast("Digite um valor que você tenha em caixa."); return; } f.value = ""; return act({ t: "pix", v }); }
+    case "pixc": { const f = $("#pixv"), v = mi(f && f.value); if (!(v > 0) || v > me().money) { toast("Digite um valor que você tenha em caixa."); return; } f.value = ""; return act({ t: "pix", v }); }
     case "duoshuf": return act({ t: "duoshuf" });
     case "duoswap": return act({ t: "duoswap", pid: k });
-    case "bidc": { const v = +($("#bidv") && $("#bidv").value); if (v) act({ t: "bid", v }); return; }
-    case "sq": UI.sq = +el.dataset.i; return r();
+    case "bidc": { const v = mi($("#bidv") && $("#bidv").value); if (v) act({ t: "bid", v }); return; }
+    case "sq": if (pickOn() && el.classList.contains("casa")) { if (pickOk(+el.dataset.i)) UI.dest = +el.dataset.i; return r(); } UI.sq = +el.dataset.i; return r();
     case "sqclose": UI.sq = null; return r();
+    case "dvopen": UI.dvHide = false; return r();
+    case "dvhide": UI.dvHide = true; return r();
+    case "dvtroca": UI.dvHide = true; UI.tab = "neg"; UI.mtab = "neg"; return r();
+    case "dvpick": { const i = +el.dataset.i, y = $(".dvl") && $(".dvl").scrollTop; UI.dv = UI.dv.includes(i) ? UI.dv.filter(x => x !== i) : UI.dv.concat(i); r(); if (y && $(".dvl")) $(".dvl").scrollTop = y; return; }
+    case "dvsell": { const l = UI.dv; UI.dv = null; return act({ t: "sellbank", l }); }
     case "sellbank": if (UI.sellAsk !== +el.dataset.i) { UI.sellAsk = +el.dataset.i; el.textContent = "Confirmar venda?"; return; } UI.sellAsk = null; return act({ t: "sellbank", i: +el.dataset.i });
-    case "takeover": case "upgrade": case "skip": return act({ t: a });
+    case "takeover": case "skip": return act({ t: a });
     case "tab": UI.tab = k; UI.mtab = k; if (k === "clubes") UI.who = null; UI.sq = null; return r();
     case "chatsheet": if (el.classList.contains("csheet") && e.target !== el) return; UI.cs = !UI.cs; return r();
     case "mtab": UI.mtab = k; if (k === "clubes") UI.who = null; return r();
@@ -1044,7 +1139,7 @@ document.addEventListener("click", e => {
     case "tacc": case "trej": case "tcan": return act({ t: a, id: +k });
   }
 });
-function readTr() { if (!UI.tr) return; const g = $("#trgm"), t = $("#trtm"); if (g) UI.tr.gm = Math.max(0, Math.floor(+g.value || 0)); if (t) UI.tr.tm = Math.max(0, Math.floor(+t.value || 0)); }
+function readTr() { if (!UI.tr) return; const g = $("#trgm"), t = $("#trtm"); if (g) UI.tr.gm = mi(g.value); if (t) UI.tr.tm = mi(t.value); }
 document.addEventListener("keydown", e => {
   if (e.key === "Enter" && e.target.id === "chatin") { e.preventDefault(); const b = document.querySelector('[data-a="chat"]'); if (b) b.click(); }
   if (e.key === "Enter" && e.target.id === "bidv") { e.preventDefault(); const b = document.querySelector('[data-a="bidc"]'); if (b) b.click(); }
@@ -1114,7 +1209,7 @@ const PHW = { last: null };
 setInterval(() => { if (typeof S === "undefined" || !S) { PHW.last = null; return; } if (PHW.last === "lobby" && S.phase !== "lobby" && S.phase !== "final") tarja("Bola rolando!", "a partida começou"); PHW.last = S.phase; }, 300);
 
 /* ---------- dicas na sala de espera ---------- */
-const DICAS = ["Os 4 clubes do Litoral não podem ser recomprados. Quem fecha os quatro ganha na hora.", "Cair de novo no próprio clube sobe o estádio um nível.", "Recompra custa 1,5× o que o dono investiu. Às vezes vale esperar ele construir.", "Impostos e multas vão pro bicho da Concentração. Quem cair lá leva tudo.", "Expulso? Tirar dupla no dado também tira você do STJD."];
+const DICAS = ["Os 4 clubes do Litoral não podem ser recomprados. Quem fecha os quatro ganha na hora.", "Cair de novo no próprio clube deixa você subir o estádio, até mais de um nível.", "Recompra custa 1,5× o que o dono investiu. Às vezes vale esperar ele construir.", "Caiu na Viagem? Na próxima jogada você escolhe qualquer casa do tabuleiro.", "A Copa do Mundo dobra o ingresso da sede a cada edição: ×2, ×4, ×8...", "Estádio nível 4 não pode ser recomprado, mas uma carta de interdição derruba ele para o 3.", "Apagão: o estádio fica 3 rodadas sem cobrar ingresso.", "Na 1ª volta dá para construir até o nível 2. A cada volta libera mais um.", "Expulso? Tirar dupla no dado também tira você do STJD."];
 function dicaTxt() { return DICAS[Math.floor(Date.now() / 7000) % DICAS.length]; }
 function dicaBox() { return `<div class="dica" aria-live="polite"><span class="ld"><i></i><i></i><i></i></span><b>Enquanto a galera chega</b><span class="tx">${dicaTxt()}</span></div>`; }
 setInterval(() => { const t = document.querySelector(".dica .tx"); if (t && t.textContent !== dicaTxt()) { t.textContent = dicaTxt(); t.classList.remove("in"); void t.offsetWidth; t.classList.add("in"); } }, 1000);
@@ -1145,7 +1240,7 @@ function vezTxt() {
   const T = S && S.turn; if (!T || S.phase !== "game") return null; const p = pl(T.pid); if (!p || p.pid === MYPID) return null;
   if (T.step === "auction") return null;
   if (T.step === "pen" && T.pen && (T.pen.a === MYPID || T.pen.b === MYPID || T.pen.vs === MYPID)) return null;
-  const txt = { roll: "vai rolar os dados", moving: "está andando pelo tabuleiro", buy: "está decidindo se compra o clube", takeover: "está pensando em tomar o clube", upgrade: "está pensando em reformar o estádio", end: "está fechando a vez", card: "tirou uma carta", pen: "está nos pênaltis", pickpen: "está escolhendo o adversário dos pênaltis" }[T.step] || "está jogando";
+  const txt = { roll: "vai rolar os dados", moving: "está andando pelo tabuleiro", buy: "está decidindo se compra o clube", takeover: "está pensando em tomar o clube", upgrade: "está pensando em reformar o estádio", end: "está fechando a vez", card: "tirou uma carta", pen: "está nos pênaltis", pickcup: "está escolhendo a sede da Copa", pickhit: "está escolhendo um estádio para atacar", pickpen: "está escolhendo o adversário dos pênaltis" }[T.step] || "está jogando";
   return { who: p.name, txt, av: AV(p), c: p.color, dl: T.dl };
 }
 function trofeuDe() { const p = S.win && pl(S.win.pid); return p ? { html: AV(p), c: p.color } : {}; }
@@ -1463,7 +1558,7 @@ function shTrophy(c, x, y, s) {
 /* ==== /SHOW ==== */
 
 /* ==== TUTO START ==== */
-const TUTO_CFG = {"key": "tuto1_bi", "name": "Brasileirão Imobiliário", "anchor": "[data-a=\"rules\"]", "small": ".icb", "steps": [{"i": "🏠", "t": "Crie a sala e chame a galera", "d": "Um cria a sala e manda o link. Cada amigo entra pelo <b>próprio celular</b>. De 2 a 16 jogadores."}, {"i": "🎲", "t": "Role os dados e ande", "d": "Na sua vez, role os dados e ande pelo tabuleiro. Cada <b>volta completa</b> vale R$ 200. Tirou dupla? Joga de novo."}, {"i": "🏟️", "t": "Compre clubes e estádios", "d": "Caiu numa casa sem dono? Compre. Se não quiser, ela vai a <b>leilão ao vivo</b> para a sala toda."}, {"i": "📈", "t": "Do campinho ao estádio", "d": "Caiu de novo no seu clube? Suba o nível: <b>Campinho → Bairro → Estádio → estádio de verdade</b>. O ingresso fica bem mais caro."}, {"i": "🏆", "t": "Quebre os rivais", "d": "Quem cai na sua casa paga ingresso e pode recomprar por 1,5×. Quem ficar sem dinheiro sai. O último de pé ganha."}]};
+const TUTO_CFG = {"key": "tuto1_bi", "name": "Brasileirão Imobiliário", "anchor": "[data-a=\"rules\"]", "small": ".icb", "steps": [{"i": "🏠", "t": "Crie a sala e chame a galera", "d": "Um cria a sala e manda o link. Cada amigo entra pelo <b>próprio celular</b>. De 2 a 16 jogadores."}, {"i": "🎲", "t": "Role os dados e ande", "d": "Na sua vez, role os dados e ande pelo tabuleiro. Cada <b>volta completa</b> vale R$ 3 mi. Tirou dupla? Joga de novo."}, {"i": "🏟️", "t": "Compre clubes e estádios", "d": "Caiu numa casa sem dono? Compre e já escolha o nível do estádio. Se não quiser, ela vai a <b>leilão ao vivo</b> para a sala toda."}, {"i": "📈", "t": "Do campinho ao estádio", "d": "Na 1ª volta dá para ir até o nível 2, na 2ª até o 3 e depois até o <b>estádio de verdade</b> do clube. O ingresso fica bem mais caro."}, {"i": "🏆", "t": "Quebre os rivais", "d": "Quem cai na sua casa paga ingresso e pode recomprar por 1,5×. Quem ficar sem dinheiro sai. O último de pé ganha."}]};
 // dicas da primeira partida: aparece a primeira que ainda não foi vista e cuja condição vale agora
 const TUTO_TIPS = [
   { k: "roll", w: (S, me) => S.phase === "game" && S.turn.pid === me && S.turn.step === "roll", t: "É a sua vez: <b>role os dados</b>. A cada volta completa você recebe um bônus." },
