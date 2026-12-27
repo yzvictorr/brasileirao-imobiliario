@@ -5,7 +5,8 @@
 <meta name="description" content="Brasileirão Imobiliário: o jogo de tabuleiro de comprar clubes, construir arenas e quebrar os amigos. Online, cada um no próprio celular.">
 <meta property="og:title" content="Brasileirão Imobiliário"><meta property="og:description" content="Compre clubes. Construa arenas. Quebre os amigos. Jogo de tabuleiro online de futebol.">
 
-<meta name="theme-color" content="#060a12">
+<meta name="theme-color" content="#0a0b0e">
+<script>try{if(localStorage.getItem("cg_light")!=="0")document.documentElement.classList.add("light")}catch(e){}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;500;600;700;800&family=Big+Shoulders+Display:wght@700;800;900&family=Archivo+Black&family=Special+Elite&display=swap" rel="stylesheet">
 <style>:root{
@@ -1771,7 +1772,7 @@ svg.ico{width:1.2em;height:1.2em;vertical-align:-.22em;flex:none;color:var(--acc
 }
 /* ==================== MODO CLARO (html.light) ==================== */
 html.light{--bg:#f2eee6;--bg2:#e9e3d6;--surface:#ffffff;--surface2:#f5f1e9;--line:rgba(24,22,30,.14);--line2:rgba(24,22,30,.2);--ink:#17181d;--muted:#5b5f6b;
-  --paper:#f2eee6;--panel:#ffffff;--panel2:#f4efe6;--edge:rgba(20,20,30,.13);--hard:#1a1a1f;--shadow:0 10px 26px rgba(40,30,10,.12);color-scheme:light}
+  --paper:#f2eee6;--panel:#ffffff;--panel2:#f4efe6;--edge:rgba(20,20,30,.13);--hard:#1a1a1f;--shadow:0 10px 26px rgba(40,30,10,.12);color-scheme:only light}
 html.light,html.light body{background:var(--paper)!important;color:var(--ink)}
 html.light body{background:
   radial-gradient(1100px 520px at 0% -10%,color-mix(in srgb,var(--acc) 18%,transparent),transparent 65%),
@@ -1808,7 +1809,7 @@ html.light .qrcode{color:color-mix(in srgb,var(--acc2) 60%,#000)}
 html.light .hboard,html.light .mapbox,html.light .stage3d{--ink:#f4f1ea}
 /* botão de tema */
 .thm svg{width:18px;height:18px}
-@media (max-width:440px){header.top:has(.chip) .thm{display:none}}
+
 html.thm-anim,html.thm-anim *{transition:background-color .35s,color .35s,border-color .35s!important}
 html.light .brand{color:var(--ink)!important}
 html.light .brand b,html.light .brand em{color:color-mix(in srgb,var(--acc) 72%,#000)!important}
@@ -2286,6 +2287,11 @@ body .tvr .tv-bars i{background:rgba(0,0,0,.45)!important;border-color:#1f8a4c!i
 @media (max-width:899px){.ataque .alvo2{padding:5px 8px;gap:8px}.ataque .alvo2 .lva{width:92px}.ataque .alvo2 b{font-size:13px}.ataque .alvo2 small{font-size:11px}.casa .apagao svg{width:2.4cqw;height:2.4cqw}.casa .apagao b{font-size:2cqw}}
 
 .ataque .btn.ataca{background:#d92b3c!important;border-color:#ff7a87!important;color:#fff!important}.ataque .btn.ataca:hover{background:#ec3d4e!important}
+/* celular na partida: o topo cabe com o botão de tema (o link da sala fica na aba Mesa) */
+@media (max-width:440px){header.top:has(.mym) .chip:not(.mym),header.top:has(.mym) .tuto-open{display:none}}
+/* modo claro: relógios do tabuleiro, que ficam sobre fundo escuro */
+html.light #app .board :is(.turnhead .clock,.pill,.pill b.num){color:#f4f1ea!important}html.light #app .board .pill{background:rgba(6,10,18,.72);border-color:rgba(255,255,255,.2)}
+html.light #app .prow .pinfo em{color:#8a5a00!important}
 </style></head><body>
 <div id="app"><div class="boot"><div><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><g><defs><linearGradient id="ibi_g5" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00843d"/><stop offset="1" stop-color="#1d2a44"/></linearGradient></defs><rect x="4" y="4" width="112" height="112" rx="26" fill="url(#ibi_g5)"/><rect x="4" y="4" width="112" height="112" rx="26" fill="none" stroke="#e8b923" stroke-width="5"/><rect x="15" y="11" width="11.25" height="12" fill="#8a5230" stroke="#1d2a44" stroke-width="2"/><rect x="26.25" y="11" width="11.25" height="12" fill="#8fd3f0" stroke="#1d2a44" stroke-width="2"/><rect x="37.5" y="11" width="11.25" height="12" fill="#d9408f" stroke="#1d2a44" stroke-width="2"/><rect x="48.75" y="11" width="11.25" height="12" fill="#f08a24" stroke="#1d2a44" stroke-width="2"/><rect x="60" y="11" width="11.25" height="12" fill="#d8202f" stroke="#1d2a44" stroke-width="2"/><rect x="71.25" y="11" width="11.25" height="12" fill="#f5cf1f" stroke="#1d2a44" stroke-width="2"/><rect x="82.5" y="11" width="11.25" height="12" fill="#1fa055" stroke="#1d2a44" stroke-width="2"/><rect x="93.75" y="11" width="11.25" height="12" fill="#2350b8" stroke="#1d2a44" stroke-width="2"/><ellipse cx="60" cy="74" rx="44" ry="20" fill="#1d2a44"/><ellipse cx="60" cy="70" rx="41" ry="17" fill="#fffdf5" stroke="#1d2a44" stroke-width="3.5"/><path d="M19 70 A41 17 0 0 0 101 70 L101 76 A41 17 0 0 1 19 76Z" fill="#fffdf5" stroke="#1d2a44" stroke-width="2.5"/><ellipse cx="60" cy="72" rx="27" ry="10" fill="#00843d" stroke="#1d2a44" stroke-width="2.5"/><path d="M60 62 V82" stroke="#fffdf5" stroke-width="1.5" opacity=".7"/><g transform="translate(24 34)"><rect x="-2" y="0" width="4" height="30" fill="#1d2a44"/><rect x="-8" y="-8" width="16" height="9" rx="2" fill="#e8b923" stroke="#1d2a44" stroke-width="2.5"/></g><g transform="translate(96 34)"><rect x="-2" y="0" width="4" height="30" fill="#1d2a44"/><rect x="-8" y="-8" width="16" height="9" rx="2" fill="#e8b923" stroke="#1d2a44" stroke-width="2.5"/></g><circle cx="92" cy="94" r="11" fill="#e8b923" stroke="#1d2a44" stroke-width="3"/><text x="92" y="99.5" font-family="Arial Black,Arial" font-weight="900" font-size="14" text-anchor="middle" fill="#1d2a44">$</text></g></svg><b>BRASILEIRÃO <i>IMOBILIÁRIO</i></b><div class="bar"><i></i></div><small>Arrumando o tabuleiro...</small></div></div></div><div id="toast" class="toast" role="status"></div>
 <script src="config.js"></script>
@@ -3525,7 +3531,7 @@ function topBar() {
   const code = S ? `<span class="chip">${mob ? "" : "Sala "}<b>${codeTxt(S.code)}</b><button class="btn sm ghost icb" data-a="copy" title="Copiar o link da sala">${ic("link")}${mob ? "" : " Link"}</button></span>` : "";
   const my = me(), money = S && S.phase === "game" && my && !my.out ? `<span class="chip mym" style="--c:${my.color}">${ic("coin")}<b class="num ${my.money < 0 ? "bad" : ""}">${fm(my.money)}</b></span>` : "";
   return `<header class="top"><div class="wrap"><div class="brand" data-a="home">${LOGO}${S && mob ? "" : `<span>Brasileirão <b>Imobiliário</b></span>`}</div>${centralBt()}${code}${money}<span class="spacer"></span>
-    ${S && mob ? "" : `${thmBtn()}<button class="btn sm ghost icb ${UI.streamer ? "on" : ""}" data-a="streamer" title="Modo streamer (esconde o código da sala)">${ico(UI.streamer ? "olhox" : "olho")}</button><button class="btn sm ghost icb" data-a="mute" title="Som">${ic(UI.mute ? "mute" : "sound")}</button>`}<button class="btn sm ghost icb" data-a="rules" title="Regras">${ic("help")}${mob ? "" : " Regras"}</button>
+    ${thmBtn()}${S && mob ? "" : `<button class="btn sm ghost icb ${UI.streamer ? "on" : ""}" data-a="streamer" title="Modo streamer (esconde o código da sala)">${ico(UI.streamer ? "olhox" : "olho")}</button><button class="btn sm ghost icb" data-a="mute" title="Som">${ic(UI.mute ? "mute" : "sound")}</button>`}<button class="btn sm ghost icb" data-a="rules" title="Regras">${ic("help")}${mob ? "" : " Regras"}</button>
     ${S ? `<button class="btn sm ${UI.leaveAsk ? "red" : "ghost"} icb" data-a="leave" title="Sair da sala">${ic("exit")}${UI.leaveAsk ? " Sair mesmo?" : mob ? "" : " Sair"}</button>` : ""}</div></header>`;
 }
 function room() {
@@ -3866,11 +3872,14 @@ setInterval(() => { const t = document.querySelector(".dica .tx"); if (t && t.te
 
 /* ---------- modo claro (guardado no aparelho) ---------- */
 (function () { try { const v = localStorage.getItem("cg_light"); if (v === "1" || v === null) document.documentElement.classList.add("light"); } catch (e) { } })(); // este jogo abre no visual claro (papel)
+// a barra do navegador no celular acompanha o tema
+function corBarra() { const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = document.documentElement.classList.contains("light") ? "#efe4c8" : "#0a0b0e"; }
+corBarra();
 function thmBtn() { const on = document.documentElement.classList.contains("light"); return `<button class="btn sm ghost icb thm" data-a="lighttog" title="${on ? "Modo escuro" : "Modo claro"}">${ico(on ? "lua" : "sol")}</button>`; }
 document.addEventListener("click", e => {
   const b = e.target.closest && e.target.closest('[data-a="lighttog"]'); if (!b) return; e.stopPropagation(); e.preventDefault();
   const html = document.documentElement; html.classList.add("thm-anim"); const on = html.classList.toggle("light"); setTimeout(() => html.classList.remove("thm-anim"), 450);
-  try { localStorage.setItem("cg_light", on ? "1" : "0"); } catch (_) { }
+  try { localStorage.setItem("cg_light", on ? "1" : "0"); } catch (_) { } corBarra();
   document.querySelectorAll('[data-a="lighttog"]').forEach(x => { x.innerHTML = ico(on ? "lua" : "sol"); x.title = on ? "Modo escuro" : "Modo claro"; });
 }, true);
 
