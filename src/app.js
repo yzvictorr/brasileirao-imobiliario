@@ -377,7 +377,7 @@ function srvConnect(code, create) {
   NET.code = code; store("bi_last", code);
   let ws; try { ws = new WebSocket(srvUrl(code)); } catch (e) { return srvRetry(); }
   NET.ws = ws;
-  ws.onopen = () => { NET.tries = 0; ws.send(JSON.stringify({ t: "hello", pid: MYPID, code, create: create ? { name: UI.name } : undefined })); if (NET.queue.length) srvSend({ t: "in", q: NET.queue }); };
+  ws.onopen = () => { NET.tries = 0; ws.send(JSON.stringify({ t: "hello", pid: MYPID, tok: ctTok() || undefined, code, create: create ? { name: UI.name } : undefined })); if (NET.queue.length) srvSend({ t: "in", q: NET.queue }); };
   ws.onmessage = ev => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } onSrv(m); };
   ws.onclose = () => { if (NET.ws === ws) { NET.ws = null; srvRetry(); } };
   clearInterval(NET.hb); NET.hb = setInterval(() => srvSend({ t: "hb" }), 15000);
@@ -863,7 +863,7 @@ function render() {
   const key = S ? S.phase : "home"; const changed = key !== render.key, sy = changed ? 0 : window.scrollY; render.key = key;
   const ch = document.querySelector(".chat .msgs"), atBottom = !ch || ch.scrollHeight - ch.scrollTop - ch.clientHeight < 40;
   const tl = document.getElementById("toks"); if (tl) tl.remove();
-  setApp(topBar() + `<main class="wrap ${changed ? "enter" : ""} ${S && S.phase === "game" ? "gamew" : ""}">${window.tipBar ? tipBar() : ""}${S ? room() : homeView()}</main>` + (UI.rules ? rulesModal() : "") + (S && S.phase === "game" ? debtModal() + deedModal() + penModal() : "") + (UI.qr ? qrModal() : ""));
+  setApp(topBar() + `<main class="wrap ${changed ? "enter" : ""} ${S && S.phase === "game" ? "gamew" : ""}">${window.tipBar ? tipBar() : ""}${S ? room() : homeView()}</main>` + (S && S.phase === "game" ? debtModal() + deedModal() + penModal() : "") + (UI.qr ? qrModal() : ""));
   if (UI.qr) drawQR();
   if (keep) { const el = document.getElementById(keep.id); if (el) { if (keep.v != null && el.value !== keep.v && el.type !== "number") el.value = keep.v; el.focus(); if (keep.s != null && el.setSelectionRange) try { el.setSelectionRange(keep.s, keep.s); } catch (e) { } } }
   window.scrollTo(0, sy);
@@ -893,7 +893,7 @@ function room() {
 
 /* ---------- início ---------- */
 function inviteView() {
-  return `<section class="invwrap"><div class="card col play invcard" id="jogar"><span class="kick">Você foi convidado</span><h2>Sala <b class="num">${codeTxt(UI.invite)}</b></h2><label class="f" for="nm">Seu nome<input type="text" id="nm" maxlength="16" value="${esc(UI.name)}" placeholder="Ex.: Igão" autocomplete="off" enterkeyhint="go"></label><div class="f">Sua camisa${kitPicker(store("bi_av"), UI.name)}</div><input type="hidden" id="code" value="${esc(UI.invite)}"><button class="btn gold big" data-a="join">Entrar na sala</button><div class="err">${esc(UI.err)}</div><button class="btn sm ghost" data-a="noinv">Ver o jogo ou criar outra sala</button></div></section>`;
+  return `<section class="invwrap"><div class="card col play invcard" id="jogar"><span class="kick">Você foi convidado</span><h2>Sala <b class="num">${codeTxt(UI.invite)}</b></h2><label class="f" for="nm">Seu nome<input type="text" id="nm" maxlength="16" value="${esc(UI.name)}" placeholder="Ex.: Igão" autocomplete="off" enterkeyhint="go"></label><div class="f">Sua camisa${kitPicker(store("bi_av"), UI.name)}</div><input type="hidden" id="code" value="${esc(UI.invite)}">${contaLinha()}<button class="btn gold big" data-a="join">Entrar na sala</button><div class="err">${esc(UI.err)}</div><button class="btn sm ghost" data-a="noinv">Ver o jogo ou criar outra sala</button></div></section>`;
 }
 // cartão de criar/entrar na sala, usado pela página inicial
 function playCard() {
@@ -901,7 +901,7 @@ function playCard() {
     <div class="row"><span class="pi">${ico("grupo")}</span><div><h3>Jogar online</h3><span class="muted small">Crie uma sala e mande o link. De 2 a 16 jogadores, cada um no seu celular.</span></div></div>
     <div class="grid2"><label class="f" for="nm">Seu nome<input type="text" id="nm" maxlength="16" value="${esc(UI.name)}" placeholder="Ex.: Igão" autocomplete="off"></label>
     <div class="f">Sua camisa${kitPicker(store("bi_av"), UI.name)}</div></div>
-    ${window.CG_SERVER ? `<div class="row"><button class="btn gold big" data-a="create">Criar sala</button><span class="muted small">ou</span><input type="${UI.streamer ? "password" : "text"}" id="code" maxlength="4" placeholder="Código" value="${esc(UI.invite)}" style="max-width:130px;text-transform:uppercase" autocomplete="off"><button class="btn big" data-a="join">Entrar</button></div>
+    ${window.CG_SERVER ? `${contaLinha()}<div class="row"><button class="btn gold big" data-a="create">Criar sala</button><span class="muted small">ou</span><input type="${UI.streamer ? "password" : "text"}" id="code" maxlength="4" placeholder="Código" value="${esc(UI.invite)}" style="max-width:130px;text-transform:uppercase" autocomplete="off"><button class="btn big" data-a="join">Entrar</button></div>
     ${rooms().length ? `<div class="row"><span class="small muted">Voltar para:</span>${rooms().slice(0, 3).map(r => `<button class="btn sm" data-a="rejoin" data-k="${esc(r.code)}">Sala ${codeTxt(r.code)}</button>`).join("")}</div>` : ""}`
     : `<div class="warn">O servidor das salas ainda não foi configurado nesta versão (arquivo <b>config.js</b>).</div>`}
     <div class="err">${esc(UI.err)}</div></div>`;
@@ -981,7 +981,7 @@ function lobbyView() {
 /* ---------- fim de jogo ---------- */
 function finalView() {
   const w = S.win, wp = pl(w.pid);
-  return `<section class="champ2"><div class="champtf">${trofeu3d(trofeuDe())}</div><span class="kick">Fim de jogo</span><h1 style="--c:${wp.color}">${(w.pids && w.pids.length ? w.pids : [w.pid]).map(x => AV(pl(x))).join("")} ${esc(winNames(w))}</h1><p>${esc(w.reason)}</p></section>${shareTop()}
+  return `<section class="champ2"><div class="champtf">${trofeu3d(trofeuDe())}</div><span class="kick">Fim de jogo</span><h1 style="--c:${wp.color}">${(w.pids && w.pids.length ? w.pids : [w.pid]).map(x => AV(pl(x))).join("")} ${esc(winNames(w))}</h1><p>${esc(w.reason)}</p></section>${contaPontos()}${shareTop()}
   ${timelineHTML(S.tl, { title: "Patrimônio a cada volta na mesa", fmt: fm, xl: "volta" })}
   <div class="card col"><h3>Classificação final</h3><table class="tbl rank"><tr><th>#</th><th>Jogador</th><th>Dinheiro</th><th>Patrimônio</th><th>Propriedades</th></tr>
     ${w.rank.map((r, k) => `<tr class="${r.pid === MYPID ? "hum" : ""}"><td class="num">${r.team != null ? new Set(w.rank.slice(0, k + 1).map(x => x.team)).size : k + 1}</td><td>${tag(r.pid)}${r.team != null ? ` <span class="pill">${duoN(r.team)}</span>` : ""}${r.out ? ` <span class="pill bad">faliu</span>` : ""}</td><td class="num">${fm(r.money)}</td><td class="num">${fm(r.pat)}</td><td class="num">${myProps(r.pid).length}</td></tr>`).join("")}</table>
@@ -990,23 +990,6 @@ function finalView() {
 }
 
 /* ---------- regras ---------- */
-function rulesModal() {
-  return `<div class="modal" data-a="rulesclose"><div class="mbox rules" data-stop="1"><button class="btn sm ghost mx" data-a="rulesclose">${ic("x")}</button><span class="kick">Regras</span><h2>Brasileirão Imobiliário</h2>
-    <h4>Na sua vez</h4><p>Role os dados e ande. Tirou dupla? Joga de novo (três duplas seguidas é expulsão). Toda volta completa no tabuleiro vale <b>${fm(LAP_BONUS)}</b> de bônus.</p>
-    <h4>Comprar</h4><p>Caiu num clube, estádio ou patrocínio sem dono? Pode comprar. Se não quiser, vai a leilão para a sala toda. Cada clube tem o seu preço, e os clubes grandes (★) cobram 25% a mais de ingresso.</p>
-    <h4>Construir</h4><p>Na compra você já escolhe o nível do estádio. Na <b>1ª volta</b> dá para ir até o 2, na <b>2ª</b> até o 3 e, <b>da 3ª em diante</b>, até o 4. Caiu de novo na sua casa? Pode subir quantos níveis já estiverem liberados. O nível 4 só sai assim, nunca direto na compra: Campinho → Estádio de Bairro → Estádio → <b>o estádio de verdade do clube</b> (Allianz Parque, Maracanã, Arena MRV...). Cada nível aumenta muito o ingresso.</p>
-    <h4>Recompra</h4><p>Caiu no clube de outro jogador? Paga o ingresso e, se quiser, pode <b>recomprar</b> o clube pagando 1,5× tudo o que foi investido nele. O dinheiro vai para o dono e o estádio continua no mesmo nível. No último nível ninguém recompra mais, e os 4 clubes do Litoral também não podem ser recomprados. Depois da sua jogada, a vez passa sozinha.</p>
-    <h4>Estado completo</h4><p>Quem tiver todos os clubes de um estado cobra o <b>dobro de ingresso</b> em todos eles.</p>
-    <h4>Litoral e patrocínios</h4><p>Os 4 clubes do Litoral (Santos, Sport, Vitória e Ceará) não têm obra: o ingresso sobe conforme quantos deles o dono tem. Os patrocínios cobram 4× os dados (ou 10× com os dois).</p>
-    <h4>VAR e Mercado da Bola</h4><p>Cartas de sorte e revés. A carta <b>Disputa de pênaltis</b> te deixa escolher um adversário: cada um bate 3 pênaltis, escolhendo o canto em segredo, e quem vencer leva o dinheiro do outro.</p>
-    <h4>Viagem</h4><p>Quem cai no aeroporto pode pagar a passagem de ${fm(FLY_FEE)} na próxima jogada e voar para qualquer casa do tabuleiro (menos "Expulso!"). Se passar pela Largada, ganha o bônus da volta. Se preferir, pode rolar os dados normalmente.</p>
-    <h4>Copa do Mundo</h4><p>Quem cai na casa da Copa escolhe um clube seu para ser a sede. A primeira Copa vale 2×, a segunda 4×, a terceira 8× e a quarta 16×, seja de quem for a sede. Na sala dá para escolher outro teto ou jogar sem teto. O multiplicador vale só para a sede atual, até a próxima Copa. Uma carta também leva você direto até lá.</p>
-    <h4>Cartas de ataque</h4><p><b>Estádio interditado</b> tira um nível de um estádio adversário, até do nível 4. Depois disso, ele pode ser recomprado. <b>Apagão</b> corta a luz: o estádio não cobra ingresso por ${LUZ_N} rodadas.</p>
-    <h4>STJD</h4><p>Cair em "Expulso!" ou tirar cartão vermelho manda você para o STJD. Para sair: tirar uma dupla, pagar R$ 500 mil ou usar o efeito suspensivo. Na terceira tentativa, você paga e sai.</p>
-    <h4>Dinheiro apertado</h4><p>Você pode vender propriedades para o banco por metade do que foi investido, ou negociar com os outros (se a sala ligou as negociações). Se a dívida não fechar, é falência: tudo vai para quem você devia.</p>
-    <h4>Duplas (opcional)</h4><p>De 4 a 16 jogadores, em número par. Cada um tem o seu dinheiro e os seus clubes, mas <b>estados, Litoral, patrocínios e linhas contam somando os dois</b>. Parceiro não paga ingresso para parceiro e, quando cai no clube dele, pode pagar a obra. Dá para mandar dinheiro um para o outro na aba Clubes. No fim do tempo, vale a soma da dupla, e ela só cai quando os dois falirem.</p>
-    <h4>Como ganhar</h4><p>Vence na hora quem fechar <b>os 4 clubes do Litoral</b>, <b>uma linha inteira</b> do tabuleiro ou <b>3 estados</b>. Se ninguém fechar até o fim do tempo, vence quem tiver mais dinheiro (ou maior patrimônio, se o anfitrião escolher). E quem sobrar sozinho, com todo mundo falido, também ganha.</p></div></div>`;
-}
 function qrModal() { return `<div class="modal" data-a="qrclose"><div class="mbox qrbox" data-stop="1"><button class="btn sm ghost mx" data-a="qrclose">${ic("x")}</button><h3>Aponte a câmera</h3><div id="qrc" class="qrc"><span class="muted">Gerando…</span></div><b class="qrcode num">${codeTxt(S.code)}</b><span class="muted small">${esc(roomLink(S.code))}</span></div></div>`; }
 function drawQR() {
   const go = () => { const el = $("#qrc"); if (!el || !window.qrcode) return; const q = qrcode(0, "M"); q.addData(roomLink(S.code)); q.make(); el.innerHTML = q.createSvgTag({ cellSize: 8, margin: 2, scalable: true }); };
@@ -1077,8 +1060,7 @@ document.addEventListener("click", e => {
   const r = () => render();
   switch (a) {
     case "home": if (!S) { window.scrollTo(0, 0); } return;
-    case "rules": UI.rules = true; return r();
-    case "rulesclose": UI.rules = false; return r();
+    case "rules": return gdAbre("regras");
     case "qr": UI.qr = true; return r();
     case "qrclose": UI.qr = false; return r();
     case "streamer": UI.streamer = !UI.streamer; store("bi_streamer", UI.streamer ? "1" : null); toast(UI.streamer ? "Modo streamer ligado: o código da sala fica escondido." : "Modo streamer desligado."); render(); break;
@@ -1143,7 +1125,7 @@ function readTr() { if (!UI.tr) return; const g = $("#trgm"), t = $("#trtm"); if
 document.addEventListener("keydown", e => {
   if (e.key === "Enter" && e.target.id === "chatin") { e.preventDefault(); const b = document.querySelector('[data-a="chat"]'); if (b) b.click(); }
   if (e.key === "Enter" && e.target.id === "bidv") { e.preventDefault(); const b = document.querySelector('[data-a="bidc"]'); if (b) b.click(); }
-  if (e.key === "Escape") { UI.sq = null; UI.rules = false; UI.qr = false; render(); }
+  if (e.key === "Escape") { UI.sq = null; UI.qr = false; render(); }
 });
 document.addEventListener("input", e => { if (e.target.id === "trgm" || e.target.id === "trtm") readTr(); if (e.target.id === "nm") UI.name = e.target.value; });
 let rsz = 0; window.addEventListener("resize", () => { clearTimeout(rsz); rsz = setTimeout(() => { const m = isMobile(); if (m !== rsz.m) { rsz.m = m; render(); } else placeTokens(); }, 150); });

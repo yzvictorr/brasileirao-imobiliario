@@ -1395,3 +1395,10 @@ body .tvr .tv-bars i{background:rgba(0,0,0,.45)!important;border-color:#1f8a4c!i
 /* modo claro: relógios do tabuleiro, que ficam sobre fundo escuro */
 html.light #app .board :is(.turnhead .clock,.pill,.pill b.num){color:#f4f1ea!important}html.light #app .board .pill{background:rgba(6,10,18,.72);border-color:rgba(255,255,255,.2)}
 html.light #app .prow .pinfo em{color:#8a5a00!important}
+/* modo claro: a caixa do leilão é escura e os botões dela são brancos; a carta do Mercado da Bola é de papel */
+html.light #app .auc{--ink:#f4f1ea;color:#f4f1ea}
+html.light #app .auc .btn:not(.gold):not(.red):not(:disabled){color:#17181d!important}
+html.light #app .gcard.mkt{--ink:#1d2a44;--muted:#5a5f70}
+html.light #app .gcard.mkt :is(h3,p){color:#1d2a44!important}
+html.light #app .board .auc b.bid{color:#f7c948!important}html.light #app .board .auc b.clock{color:#fff!important}html.light #app .board .auc b.clock.hot{color:#ff8a8a!important}
+html.light #app .board .auc .deedm b.num{color:#2a241d!important}
