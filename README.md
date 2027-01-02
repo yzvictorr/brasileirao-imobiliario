@@ -110,3 +110,9 @@ O estádio com refletores sobre as cores das casas do tabuleiro. O desenho fica 
 - **Personagem:** montado na página inicial (`src/personagem.js`). Na sala de espera, cada pessoa tem uma loja na rua do comércio (`src/espera.js`).
 - A sala de espera não repete a lista de nomes: coroa, clube e o botão de tirar ficam junto de cada pessoa.
 - **Modo streamer:** esconde o código da sala. O jogo não tem informação secreta na tela.
+
+## Leveza no celular 📱
+- `temhas.py` troca, na hora do build, cada regra `:has()` do CSS por uma classe posta por um script pequeno. Com `:has()`, até o relógio andando fazia o celular recalcular a página inteira.
+- A largura da tela fica guardada em `LARG` e só muda no `resize`. Não leia `innerWidth` dentro de timer.
+- Brilhos e barras que se repetem animam com `translate` e `scale`, nunca com `left` ou `width`.
+- Mensagens acumuladas da sala viram um desenho só (`chegaS`), e as caixas com rolagem própria ficam onde estavam (`setApp`, em `src/app.js`).
